@@ -18,6 +18,12 @@ Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.
   insert propio del mezclador, para exportar un audio por canal con «Split mixer tracks».
   Los canales movidos salen secos y se avisa qué efectos dejan atrás. En un proyecto real
   cambian solo los bytes del insert de cada canal. Todavía no se abrió la copia en FL Studio.
+- **Audio exportado por canal** (`trarin convertir … --audio carpeta`, `audio_exportado` en
+  `convertir_sesion`): recoge lo que FL Studio exporta con «Split mixer tracks»
+  (`…_Insert N.wav`, visto en un export real de FL 21) y suma una pista de audio por canal
+  junto a su pista con el MIDI. `trarin repartir` quedó comprobado en FL Studio 21: la
+  copia abre y cada canal está en su insert. Con la plantilla de trarin el audio todavía
+  no pasa (falta un archivo de audio modelo) y se avisa.
 - **Clips cortados de FL Studio**: la lectura entrega el tramo que usa un clip cortado
   en la playlist (`desde_ticks` en un patrón; `desde_ms` y `hasta_ms` en un clip de
   audio). La unidad del audio se dedujo de clips sin estirar.

@@ -26,6 +26,7 @@ estirado del audio. Los patrones que no están puestos en la playlist no pasan.
 """
 
 import os
+import re
 from pathlib import Path
 
 from .comun import ErrorComun, a_comun, aplicar, leer_comun, leer_nativo
@@ -59,14 +60,19 @@ def _ruta_audio(ruta, carpeta_origen):
     return None
 
 
-def a_protools(origen, salida, plantilla=None):
+def a_protools(origen, salida, plantilla=None, audio_exportado=None):
     """Escribe en 'salida' (.ptx nueva) lo que hay en 'origen' (.flp). Devuelve
-    {'salida', 'pistas', 'clips_midi', 'clips_audio', 'archivos', 'avisos'}."""
+    {'salida', 'pistas', 'clips_midi', 'clips_audio', 'archivos', 'avisos'}.
+    audio_exportado: carpeta con lo que FL Studio exportó de ese mismo proyecto con
+    «Split mixer tracks» («…_Insert N.wav»); cada canal suma una pista de audio con
+    el archivo de su insert, desde el inicio, además de su pista con el MIDI."""
     from . import audio
     origen, salida = Path(origen), Path(salida)
     plantilla = Path(plantilla) if plantilla else PLANTILLA
     if origen.suffix.lower() != ".flp":
         raise ErrorConversion("por ahora solo se convierte desde FL Studio (.flp)")
+    if not origen.is_file():
+        raise ErrorConversion(f"no existe {origen}")
     if salida.suffix.lower() != ".ptx":
         raise ErrorConversion("la salida debe ser una sesión de Pro Tools (.ptx)")
     if salida.exists():
@@ -90,13 +96,24 @@ def a_protools(origen, salida, plantilla=None):
     carpeta_audio = salida.parent / "Audio Files"
     rutas_fl = {a["id"]: a.get("ruta") for a in fl["archivos"]}
     n_midi = n_audio = 0
+    exportado, hechos = {}, set()
+    if audio_exportado:
+        carpeta = Path(audio_exportado)
+        if not carpeta.is_dir():
+            raise ErrorConversion(f"no existe la carpeta {carpeta}")
+        for f in sorted(carpeta.glob("*.wav")):
+            m = re.search(r"_Insert (\d+)$", f.stem)        # así nombra FL Studio 21 cada pista del mezclador
+            if m:
+                exportado[int(m.group(1))] = f
+        if not exportado:
+            raise ErrorConversion(f"en {carpeta} no hay archivos «…_Insert N.wav» (Export con «Split mixer tracks»)")
 
-    def convertido(id_archivo):
-        ruta = rutas_fl.get(id_archivo)
+    def convertido(id_archivo, real=None):
+        ruta = str(real) if real else rutas_fl.get(id_archivo)
         if ruta in por_ruta:
             return por_ruta[ruta]
         ids = None
-        real = _ruta_audio(ruta, origen.parent)
+        real = real or _ruta_audio(ruta, origen.parent)
         if real is None:
             avisos.append(f"audio que no está en el disco: {ruta}")
         else:
@@ -109,7 +126,10 @@ def a_protools(origen, salida, plantilla=None):
                 nombre = _nombre_libre(real.stem, nombres_audio)
                 while any(d.exists() for d in audio.destinos(carpeta_audio / nombre, can, True)):
                     nombre = _nombre_libre(real.stem, nombres_audio)        # no pisar lo que ya hay
-                escritos = audio.convertir(real, carpeta_audio / nombre, frecuencia=fs, mono=True, nuevo=True)
+                try:
+                    escritos = audio.convertir(real, carpeta_audio / nombre, frecuencia=fs, mono=True, nuevo=True)
+                except audio.ErrorAudio as e:
+                    raise ErrorConversion(f"{real.name}: {e}") from e
                 ids = []
                 for e in escritos:
                     ids.append(f"conv:{len(archivos)}")
@@ -143,6 +163,30 @@ def a_protools(origen, salida, plantilla=None):
             if clips:
                 pistas.append({"nombre": _nombre_libre(p["nombre"], usados), "tipo": "instrumento", "clips": clips})
                 n_midi += len(clips)
+        if exportado:                   # el audio que exportó FL Studio para el insert de este canal
+            ins = p["mezcla"].get("insert")
+            f = exportado.get(ins)
+            if f is None:
+                avisos.append(f"{p['nombre']!r}: sin audio exportado para su insert ({ins}); FL Studio no exporta la pista "
+                              "de un canal silenciado (mute)")
+            elif not con_audio:
+                sin_audio += 1
+            elif ins not in hechos:
+                hechos.add(ins)
+                juntos = [x["nombre"] for x in fl["pistas"] if x["tipo"] in ("audio", "midi") and x["clips"]
+                          and x["mezcla"].get("insert") == ins]
+                ids = convertido(None, f)
+                if ids and len(ids) <= 2:
+                    total = audio.info(next(a["ruta"] for a in archivos if a["id"] == ids[0]))["muestras"]
+                    nombre = f"{p['nombre']} audio" if len(juntos) == 1 else f"Insert {ins} audio"
+                    if len(juntos) > 1:
+                        avisos.append(f"el insert {ins} lleva varios canales juntos en un solo audio: "
+                                      + ", ".join(map(str, juntos)))
+                    pistas.append({"nombre": _nombre_libre(nombre, usados), "tipo": "audio", "canales": len(ids),
+                                   "clips": [{"tipo": "audio", "nombre": nombre, "tick": 0, "muestra": 0,
+                                              "archivo": ids[0], "desde_muestra": 0, "largo_muestras": total,
+                                              **({"archivos_canales": ids} if len(ids) == 2 else {})}]})
+                    n_audio += 1
         if aud and not con_audio:
             sin_audio += len(aud)
         elif aud:
@@ -183,7 +227,7 @@ def a_protools(origen, salida, plantilla=None):
                                "canales": canales, "clips": listos})
                 n_audio += len(listos)
     if sin_audio:
-        avisos.append(f"{sin_audio} clips de audio de la playlist sin pasar: la plantilla no tiene un archivo de "
+        avisos.append(f"{sin_audio} audios sin pasar: la plantilla no tiene un archivo de "
                       "audio que sirva de modelo")
     if not pistas:
         raise ErrorConversion(f"{origen.name}: no hay nada que pasar (sin notas ni audio en la playlist"

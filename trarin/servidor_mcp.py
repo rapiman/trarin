@@ -1025,19 +1025,23 @@ def crear():
                                                                  "mono": mono})}
 
     @herramienta
-    def convertir_sesion(origen: str, salida: str) -> dict:
+    def convertir_sesion(origen: str, salida: str, audio_exportado: str = "") -> dict:
         """Pasa un proyecto de FL Studio (.flp) a una sesión NUEVA de Pro Tools
         (.ptx, 48 kHz), sin los plugins: tempo, compás, marcadores y cada canal con
         notas como pista de instrumento vacía con sus clips MIDI (un clip por cada
         aparición del patrón en la playlist; los clips cortados llevan solo su
         tramo). No pasan: plugins, mezclador (inserts, volumen, paneo),
         automatización ni, por ahora, los clips de audio de la playlist; todo eso
-        viene en 'avisos'. Falla sin escribir si 'salida' ya existe."""
+        viene en 'avisos'. Falla sin escribir si 'salida' ya existe.
+        audio_exportado: carpeta con el export de FL Studio de ese proyecto con
+        «Split mixer tracks» («…_Insert N.wav»); cada canal suma una pista de audio
+        con el archivo de su insert (ver repartir_inserts). Necesita una plantilla
+        con un archivo de audio; con la de trarin todavía no pasa y se avisa."""
         from .convertir import ErrorConversion, a_protools
         from .vistas import tras_escribir
         p = _salida_nueva(salida)
         try:
-            informe = a_protools(_existe(origen), str(p))
+            informe = a_protools(_existe(origen), str(p), None, _existe(audio_exportado) if audio_exportado else None)
         except ErrorConversion as e:
             raise ValueError(str(e)) from e
         return {**informe, **tras_escribir(None, str(p), "convertida desde FL Studio")}

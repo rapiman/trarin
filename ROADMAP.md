@@ -223,8 +223,10 @@ de instrumento vacía; los clips de la vista Session de Ableton se llevan.
   de audio con lo que suena en FL Studio, seco, y además su pista de instrumento con el
   MIDI. El audio se exporta a mano desde FL Studio con «Split mixer tracks», a una
   carpeta junto al proyecto. ✅ `trarin repartir` (`repartir_inserts`) deja una copia del
-  `.flp` con un insert por canal. Falta: ver cómo nombra FL Studio los archivos
-  exportados (un export de prueba), recogerlos en `convertir` y la plantilla con audio.
+  `.flp` con un insert por canal (comprobado en FL Studio 21). ✅ `convertir --audio`
+  recoge los `…_Insert N.wav` y suma una pista de audio por canal; FL Studio no exporta
+  la pista de un canal silenciado. Falta la plantilla con un archivo de audio modelo: sin
+  ella el audio no entra a la sesión.
 - Pendiente en esta dirección: patrones que no están en la playlist, mezclador de FL
   Studio (volumen y paneo de inserts hacia auxiliares), audio estirado, audio que no es
   WAV, sesiones a 44,1 y 96 kHz, canales de sampler como audio colocado en cada nota

@@ -142,6 +142,8 @@ def main(argv=None):
     cs.add_argument("origen", help="proyecto .flp")
     cs.add_argument("salida", help="sesión .ptx nueva")
     cs.add_argument("--plantilla", help="sesión .ptx con una pista de cada tipo (por defecto la de trarin, 48 kHz)")
+    cs.add_argument("--audio", help="carpeta con el export de FL Studio por pista del mezclador («…_Insert N.wav»): "
+                                    "cada canal suma una pista con su audio")
     rp = sub.add_parser("repartir", help="copia de un .flp con cada canal en un insert propio del mezclador, para "
                                          "exportar desde FL Studio un audio por canal")
     rp.add_argument("origen", help="proyecto .flp")
@@ -601,7 +603,7 @@ def main(argv=None):
     if a.orden == "convertir":
         from .convertir import ErrorConversion, a_protools
         try:
-            informe = a_protools(a.origen, a.salida, a.plantilla)
+            informe = a_protools(a.origen, a.salida, a.plantilla, a.audio)
         except ErrorConversion as e:
             p.error(str(e))
         _escrito(informe["salida"], None, "convertida desde FL Studio")

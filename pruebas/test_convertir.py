@@ -130,6 +130,40 @@ class Convertir(unittest.TestCase):
             repartir_inserts(self.tmp / "tres_separado.flp", self.tmp / "otra.flp")
         self.assertFalse((self.tmp / "otra.flp").exists())
 
+    def test_audio_exportado_por_insert(self):
+        try:
+            import numpy as np
+            from trarin import audio
+        except ImportError:
+            self.skipTest("necesita numpy (trarin[audio])")
+        # dos canales, cada uno en su insert; FL Studio exportó solo el del insert 2
+        eventos = [(199, b"21.2.2.3914\0")]
+        for k, insert in enumerate((2, 3)):
+            eventos += [(64, struct.pack("<H", k)), (21, bytes([0])), (203, _texto(f"Canal {k}")), (22, bytes([insert]))]
+        eventos += [(65, struct.pack("<H", 1)), (224, _nota(0, 0, 24, 60) + _nota(0, 1, 24, 62)),
+                    (99, struct.pack("<H", 0)), (233, _item(0, 1, 96, 1))] + [(236, bytes(4))] * 127
+        flp = self.tmp / "dos.flp"
+        flp.write_bytes(escribir_eventos({"formato": 0, "canales": 2, "ppq": 96}, eventos))
+        carpeta = self.tmp / "export"
+        carpeta.mkdir()
+        audio.escribir(carpeta / "dos_Insert 2.wav", np.zeros((4800, 2)), 48000, 24)
+        audio.escribir(carpeta / "dos_Master.wav", np.zeros((4800, 2)), 48000, 24)
+        # con la plantilla de trarin (sin archivo de audio modelo) el audio no pasa y se avisa
+        informe = a_protools(flp, self.tmp / "sin.ptx", audio_exportado=carpeta)
+        self.assertEqual([p["tipo"] for p in informe["pistas"]], ["instrumento", "instrumento"])
+        self.assertTrue(any("sin pasar" in a for a in informe["avisos"]))
+        # con una plantilla que tiene audio: una pista estéreo con el archivo entero desde el inicio
+        con_audio = RAIZ / "pruebas" / "sesiones" / "PRUEBA_crear_grupo_antes.ptx"
+        informe = a_protools(flp, self.tmp / "con.ptx", plantilla=con_audio, audio_exportado=carpeta)
+        self.assertEqual([(p["nombre"], p["tipo"]) for p in informe["pistas"]],
+                         [("Canal 0", "instrumento"), ("Canal 0 audio", "audio"), ("Canal 1", "instrumento")])
+        self.assertTrue(any("Canal 1" in a and "insert (3)" in a for a in informe["avisos"]))
+        pista = next(p for p in leer_comun(str(self.tmp / "con.ptx"))["pistas"] if p["id"] == "Canal 0 audio")
+        fs = leer_comun(str(con_audio))["origen"]["frecuencia_muestreo"]
+        self.assertEqual([(c["muestra"], c["largo_muestras"]) for c in pista["clips"]], [(0, 4800 * fs // 48000)])
+        with self.assertRaises(ErrorConversion):                 # carpeta sin archivos «…_Insert N.wav»
+            a_protools(flp, self.tmp / "otra.ptx", audio_exportado=self.tmp / "trarin_no_existe")
+
     def test_linea_de_comandos(self):
         entorno = dict(os.environ, PYTHONPATH=str(RAIZ) + os.pathsep + os.environ.get("PYTHONPATH", ""))
         entorno.pop("PYTHONIOENCODING", None)
