@@ -16,6 +16,7 @@ sin mover bloques (los cambios de tamaño pasan por reconstruccion.py):
   valor fijo): se desplaza toda la curva lo mismo que cambió el valor.
 """
 
+from ..archivos import escribir_bytes
 import os
 from pathlib import Path
 import struct
@@ -1589,5 +1590,5 @@ def escribir_cambios(plantilla, salida, mezcla=None, regiones=None, marcadores=N
     if plan:
         canales = sum(len(g["indices"]) for g in plan)
         nuevo = _indice_grupos(nuevo, canales, len(plan), len(plan))
-    salida.write_bytes(cifrar(nuevo))
+    escribir_bytes(salida, cifrar(nuevo))
     return salida

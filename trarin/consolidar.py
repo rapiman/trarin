@@ -42,6 +42,7 @@ volumen y mute de cada canción (el volumen relativo a su valor al empezar la
 canción, para que el fader quede en 0), los plugins y el color de la primera
 pista de origen que los tenga y la salida de su categoría."""
 
+from .archivos import escribir_bytes
 import re
 import unicodedata
 from pathlib import Path
@@ -573,7 +574,7 @@ def consolidar(sesion, reglas, salida, tmp=None, rutas_audio=None, registro=prin
     d, av = en_lote(d, rutas_lote)
     avisos += av
     paso2 = tmp / "paso2.ptx"
-    paso2.write_bytes(cifrar(d))
+    escribir_bytes(paso2, cifrar(d))
 
     # 3) automatización de las pistas nuevas
     m2 = leer_comun(str(paso2))
@@ -605,7 +606,7 @@ def consolidar(sesion, reglas, salida, tmp=None, rutas_audio=None, registro=prin
         if g in existentes:
             avisos.append(f"el grupo {g!r} ya existe en la sesión (no se crea)")
     d = agregar_grupos(d, lista)
-    Path(salida).write_bytes(cifrar(d))
+    escribir_bytes(salida, cifrar(d))
     for f in (paso1, paso2, paso3):
         try:
             os.unlink(f)

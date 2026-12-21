@@ -8,6 +8,7 @@
   python -m trarin mcp                                   (servidor MCP por stdio)
 """
 
+from .archivos import escribir_bytes
 import argparse
 import json
 import sys
@@ -27,6 +28,25 @@ def leer(ruta):
         from .flstudio import leer as leer_flp
         return leer_flp(ruta)
     return leer_ptx(ruta)
+
+
+def _escrito(salida, origen=None, que="escribir", antes=""):
+    """Dice «escrito …» y, si es una sesión de Pro Tools, hace lo mismo que el
+    servidor MCP después de escribir: la vuelve a leer, la revisa, la compara
+    con el origen y lo anota en las notas del proyecto. Que esa verificación
+    falle no esconde que el archivo se escribió."""
+    linea = f"{antes}escrito {salida}"
+    if str(salida).lower().endswith(".ptx"):
+        try:
+            from .vistas import tras_escribir
+            revision = tras_escribir(origen, str(salida), que)["verificacion"].get("revision") or {}
+            if revision.get("ok") is False:
+                linea += f" — REVISAR, {len(revision['errores'])} errores: " + "; ".join(revision["errores"][:3])
+            elif revision.get("ok"):
+                linea += " (revisada, sin errores)"
+        except Exception as e:
+            linea += f" (no se pudo verificar ni anotar: {type(e).__name__}: {e})"
+    print(linea)
 
 
 def _resumen_otro(s):
@@ -279,8 +299,6 @@ def main(argv=None):
     if a.orden == "pizarrita":
         from . import pizarrita as PZ
         from .fichas import ErrorFicha
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             r = PZ.exportar(a.sesion, a.cancion, a.desde_compas, a.hasta_compas, None, None, a.carpeta, a.con_archivos,
                             not a.sin_mezcla, a.pistas, a.compases)
@@ -292,8 +310,6 @@ def main(argv=None):
         return
     if a.orden == "instalar":
         from . import instalar as IN
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         r = IN.revisar()
         print(IN.texto(r))
         if not a.revisar:
@@ -309,8 +325,6 @@ def main(argv=None):
     if a.orden == "luces":
         from pathlib import Path
         from . import luces as LU
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         plan = LU.planear(a.sesion, a.puerto, json.loads(a.fijar) if a.fijar else None, a.grilla, a.nota)
         print(LU.texto(plan))
         if a.salida:
@@ -324,8 +338,6 @@ def main(argv=None):
     if a.orden == "onda":
         from . import onda as ON
         from .fichas import ErrorFicha
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             r = ON.dibujar(a.sesion, a.cancion, a.desde_compas, a.hasta_compas, a.desde, a.hasta, a.pistas, a.maximo, a.salida)
         except ErrorFicha as e:
@@ -336,8 +348,6 @@ def main(argv=None):
         from pathlib import Path
         from . import nivelar as NV
         from .fichas import ErrorFicha
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             plan = NV.planear(a.sesion, a.objetivo, a.tope_pico, a.cancion, a.pistas, a.parejas, a.lufs, a.minimo)
         except ErrorFicha as e:
@@ -354,8 +364,6 @@ def main(argv=None):
     if a.orden == "editar":
         from pathlib import Path
         from . import edicion as ED
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             plan = ED.planear(a.sesion, a.accion, a.pista, a.cancion, a.desde_compas, a.hasta_compas, a.compas,
                               a.compases, a.segundos)
@@ -373,8 +381,6 @@ def main(argv=None):
         return
     if a.orden == "origen":
         from . import origen as O
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             r = O.comparar(a.show, a.cancion, a.original, a.tolerancia_ms / 1000)
         except ValueError as e:
@@ -383,8 +389,6 @@ def main(argv=None):
         return
     if a.orden == "respaldos":
         from . import respaldos as R
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             if a.reemplazar:
                 r = R.reemplazar(a.sesion, a.reemplazar, a.motivo)
@@ -400,8 +404,6 @@ def main(argv=None):
     if a.orden == "tempo":
         from pathlib import Path
         from . import tempo_propuesto as TP
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             r = TP.proponer(a.sesion, a.pista, a.cancion, a.desde, a.hasta, a.minimo, a.maximo)
         except ValueError as e:
@@ -415,8 +417,6 @@ def main(argv=None):
         return
     if a.orden == "hoja":
         from . import hoja as H
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         if a.json:
             from .comun import leer_comun
             print(json.dumps(H.hoja(leer_comun(a.sesion)), ensure_ascii=False, indent=2))
@@ -427,8 +427,6 @@ def main(argv=None):
     if a.orden == "ficha-midi":
         from . import ficha_midi as FM
         from .fichas import ErrorFicha
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             r = FM.ficha(a.sesion, a.pista, a.cancion, a.audio)
         except ErrorFicha as e:
@@ -438,8 +436,6 @@ def main(argv=None):
     if a.orden in ("parecidos", "buscar"):
         from . import parecido as PR
         from .fichas import ErrorFicha
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             if a.orden == "parecidos":
                 r = PR.parecidos(a.sesion, a.referencia, a.cancion, a.cuantos, a.por_cancion, a.desde_compas,
@@ -453,16 +449,12 @@ def main(argv=None):
         return
     if a.orden == "revisar":
         from .revision import revisar, texto as texto_revision
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         r = revisar(a.sesion)
         print(json.dumps(r, ensure_ascii=False, indent=2) if a.json else texto_revision(r))
         sys.exit(0 if r["ok"] else 1)
     if a.orden == "uniones":
         from . import uniones as U
         from .comun import leer_comun
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         c = leer_comun(a.sesion)
         u = U.uniones(c)
         u["por_cancion"] = U.por_cancion(c)
@@ -482,8 +474,6 @@ def main(argv=None):
         from pathlib import Path
         from . import golpes as G
         from .comun import leer_comun
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         plan = G.planear(a.sesion, a.pista, cancion=a.cancion, desde_compas=a.desde_compas,
                          hasta_compas=a.hasta_compas, nota=a.nota, grilla=a.grilla, fase=a.fase)
         print(G.texto(plan))
@@ -491,7 +481,7 @@ def main(argv=None):
             if Path(a.salida).exists():
                 p.error(f"{a.salida} ya existe")
             r = G.escribir(plan, a.salida, a.destino)
-            print(f"{r['notas']} notas en «{r['pista']}»; escrito {a.salida}")
+            _escrito(a.salida, a.sesion, f"MIDI desde los golpes de {a.pista}", f"{r['notas']} notas en «{r['pista']}»; ")
         if a.mid:
             if Path(a.mid).exists():
                 p.error(f"{a.mid} ya existe")
@@ -501,8 +491,6 @@ def main(argv=None):
         from pathlib import Path
         from .protools import cruces as X
         from .protools.descifrado import leer_descifrado
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         pistas = [x.strip() for x in a.pistas.split(",") if x.strip()] if a.pistas else None
         plan = X.planear(leer_descifrado(a.sesion), pistas, a.largo_ms, a.tolerancia_ms,
                          curva="lineal" if a.lineal else "potencia")
@@ -515,7 +503,7 @@ def main(argv=None):
             if faltan:
                 Path(a.salida).unlink()
                 p.error("la verificación falló, no se escribió: " + "; ".join(faltan[:10]))
-            print(f"{n} cruces; escrito {a.salida}")
+            _escrito(a.salida, a.sesion, f"{n} crossfades en clips pegados", f"{n} cruces; ")
         return
     if a.orden == "ordenar":
         from pathlib import Path
@@ -523,8 +511,6 @@ def main(argv=None):
         from .protools.descifrado import leer_descifrado
         from .protools.pistas_orden import orden_por_grupos, reordenar, verificar_orden
         from .protools.reconstruccion import cifrar
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         c = leer_comun(a.sesion)
         de = {}
         if a.grupos:
@@ -536,34 +522,30 @@ def main(argv=None):
         if a.salida:
             if Path(a.salida).exists():
                 p.error(f"{a.salida} ya existe")
-            Path(a.salida).write_bytes(cifrar(reordenar(leer_descifrado(a.sesion), orden)))
+            escribir_bytes(a.salida, cifrar(reordenar(leer_descifrado(a.sesion), orden)))
             problemas = verificar_orden(c, leer_comun(a.salida), orden)
             if problemas:
                 Path(a.salida).unlink()
                 p.error("la verificación falló, no se escribió: " + "; ".join(problemas))
-            print(f"escrito {a.salida}")
+            _escrito(a.salida, a.sesion, "pistas reordenadas")
         return
     if a.orden == "midi":
         from pathlib import Path
         from .protools.descifrado import leer_descifrado
         from .protools.midi_revision import reparar_desplazamientos, revisar_midi
         from .protools.reconstruccion import cifrar
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         print(json.dumps(revisar_midi(a.sesion), ensure_ascii=False, indent=2))
         if a.salida:
             if Path(a.salida).exists():
                 p.error(f"{a.salida} ya existe")
             d, n = reparar_desplazamientos(leer_descifrado(a.sesion))
-            Path(a.salida).write_bytes(cifrar(d))
-            print(f"{n} regiones reparadas; escrito {a.salida}")
+            escribir_bytes(a.salida, cifrar(d))
+            _escrito(a.salida, a.sesion, f"MIDI: {n} clips vacíos reparados", f"{n} regiones reparadas; ")
         return
     if a.orden == "consolidar":
         from pathlib import Path
         from . import consolidar as K
         from .comun import leer_comun
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         reglas = json.loads(Path(a.reglas).read_text(encoding="utf-8-sig"))
         if a.plan:
             print(K.texto(K.planear(leer_comun(a.sesion), reglas)))
@@ -574,7 +556,7 @@ def main(argv=None):
         print(K.texto(plan))
         for x in avisos:
             print(f"aviso: {x}")
-        print(f"escrito {a.salida}")
+        _escrito(a.salida, a.sesion, "consolidar")
         return
     if a.orden == "grupos":
         from pathlib import Path
@@ -582,8 +564,6 @@ def main(argv=None):
         from .protools.grupos import agregar_grupos, grupos_por_nombre
         from .protools.descifrado import leer_descifrado
         from .protools.reconstruccion import cifrar
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         reglas = json.loads(Path(a.reglas).read_text(encoding="utf-8-sig"))
         pistas = [(x["nombre"], x["tipo"]) for x in leer_comun(a.sesion)["pistas"]]
         grupos = grupos_por_nombre(pistas, reglas["grupos"], reglas.get("grupo_midi"))
@@ -594,13 +574,11 @@ def main(argv=None):
         if not a.plan:
             if Path(a.salida).exists():
                 p.error(f"{a.salida} ya existe")
-            Path(a.salida).write_bytes(cifrar(agregar_grupos(leer_descifrado(a.sesion), grupos)))
-            print(f"escrito {a.salida}")
+            escribir_bytes(a.salida, cifrar(agregar_grupos(leer_descifrado(a.sesion), grupos)))
+            _escrito(a.salida, a.sesion, "grupos")
         return
     if a.orden in ("bpm", "convertir-audio"):
         from . import audio
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         try:
             if a.orden == "bpm":
                 from . import bpm
@@ -627,9 +605,7 @@ def main(argv=None):
                 ruta, avisos = armar(cargar(a.archivo))
             except ErrorShow as e:
                 p.error(str(e))
-            if hasattr(sys.stdout, "reconfigure"):
-                sys.stdout.reconfigure(encoding="utf-8")
-            print(f"escrito {ruta}")
+            _escrito(ruta, None, "armar show")
             for x in avisos:
                 print(f"  aviso: {x}")
             return
@@ -637,8 +613,6 @@ def main(argv=None):
             plan = planear(cargar(a.archivo))
         except ErrorShow as e:
             p.error(str(e))
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         if a.json:
             sys.stdout.write(json.dumps({k: v for k, v in plan.items() if not k.startswith("_")},
                                         ensure_ascii=False, indent=2) + "\n")
@@ -655,8 +629,6 @@ def main(argv=None):
         if a.salida:
             Path(a.salida).write_text(salida, encoding="utf-8")
         else:
-            if hasattr(sys.stdout, "reconfigure"):
-                sys.stdout.reconfigure(encoding="utf-8")
             sys.stdout.write(salida)
         return
     if a.orden == "escribir":
@@ -668,7 +640,7 @@ def main(argv=None):
         if datos.get("formato") == "trarin/1":
             from .comun import aplicar
             aplicar(datos, a.plantilla, a.salida)
-            print(f"escrito {a.salida}")
+            _escrito(a.salida, a.plantilla if ext == ".ptx" else None, "escribir")
             return
         if ext == ".als":
             from .ableton import escribir
@@ -681,8 +653,6 @@ def main(argv=None):
         escribir(datos, a.plantilla, a.salida)
         print(f"escrito {a.salida}")
         return
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
 
     if a.comun:
         from .comun import leer_comun

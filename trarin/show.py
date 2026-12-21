@@ -33,6 +33,7 @@ Reglas del plan (decididas con quien usa trarin):
   la posición en ticks se traslada exacta (sin redondeos).
 """
 
+from .archivos import escribir_bytes
 import json
 import math
 from pathlib import Path
@@ -413,7 +414,7 @@ def _armar(show, salida, plan, canciones, base, desde, tmp):
                 avisos.append(f"la pista de instrumento {pista!r} no se copia ({e})")
                 del instrumentos[nombre]
         base = str(Path(tmp) / "base.ptx")
-        Path(base).write_bytes(cifrar(d0))
+        escribir_bytes(base, cifrar(d0))
     comun = leer_comun(base)
     fs = comun["unidades"]["frecuencia_muestreo"]
     if show.get("buses_show") and show["buses_show"].get("salida_principal"):
@@ -512,7 +513,7 @@ def _armar(show, salida, plan, canciones, base, desde, tmp):
     if buses_show:
         d, av = _ruteo_show(d, buses_show, salidas_show, copias, origen, tmp)
         avisos += av
-    salida.write_bytes(cifrar(d))
+    escribir_bytes(salida, cifrar(d))
     if buses_show and buses_show.get("quitar_pistas"):
         _quitar_y_renombrar(salida, buses_show)
     return salida, avisos

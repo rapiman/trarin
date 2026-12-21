@@ -139,7 +139,7 @@ Lo aprendido en Pizarrita Edit Pro y PizarriSound, que se reutiliza:
 Los tres últimos errores graves (ancla de la línea de tiempo, convención CERO de las notas,
 regiones con desplazamiento) se descubrieron abriendo Pro Tools. Pendiente:
 
-- ✅ **Pruebas de regresión** (`python -m unittest discover -s pruebas`, 45 pruebas, 15 s; corren solas en GitHub en Linux,
+- ✅ **Pruebas de regresión** (`python -m unittest discover -s pruebas`, 50 pruebas, 15 s; corren solas en GitHub en Linux,
   Windows y Mac con cada cambio):
   descifrar → cifrar mismos bytes; aplicar sin cambios deja el modelo igual; tempo con ancla,
   renombrar y mezcla sobreviven la ida y vuelta; la revisión da limpio en lo guardado por Pro
@@ -173,13 +173,16 @@ regiones con desplazamiento) se descubrieron abriendo Pro Tools. Pendiente:
 - ✅ Sesiones dañadas: `ErrorSesion` con mensaje claro; `revisar` acusa el archivo cortado.
 - ✅ `TRARIN_RAICES` (carpetas permitidas) y herramientas anotadas como de solo lectura o
   destructivas.
-- Pendiente: **escritura atómica de las sesiones** (escribir a un temporal y renombrar; hoy
-  `aplicar` escribe la salida y, si hay automatización, la vuelve a escribir: si el proceso
-  muere en medio queda un archivo con nombre definitivo e incompleto).
-- Pendiente: **una sola función de «escribir nuevo, verificar y anotar»** para la línea de
-  comandos y el servidor (hoy cada orden de `__main__.py` repite lo que hace su herramienta).
-- Pendiente: `trarin instalar` no encuentra la configuración de las versiones de Claude
-  Desktop que guardan sus datos fuera de `%APPDATA%\Claude` (falta conocer la ruta).
+- ✅ **Escritura entera o nada** (`archivos.escribir_bytes`: temporal y renombrar) en todo lo
+  que escribe una sesión (`.ptx`, `.als`, `.flp`). Pendiente: `aplicar` escribe la salida y,
+  si hay automatización, la vuelve a escribir; cada escritura es entera, pero si el proceso
+  muere entre las dos queda una sesión válida sin la automatización.
+- ✅ La línea de comandos **revisa y anota como el servidor** después de escribir una sesión
+  (`golpes`, `cruces`, `ordenar`, `midi`, `consolidar`, `grupos`, `show armar`, `escribir`).
+  Pendiente: cada orden de `__main__.py` sigue repitiendo los pasos de su herramienta; falta
+  una sola función compartida.
+- ✅ `trarin instalar` encuentra la configuración de la versión de la tienda de Windows de
+  Claude Desktop (`%LOCALAPPDATA%\Claude-Data\claude_<id>`), vista en una instalación.
 - ✅ La caché (`pickle`) solo acepta datos al leer: un archivo que pida cargar una clase o
   una función se descarta sin ejecutarlo.
 

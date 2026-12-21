@@ -3,6 +3,19 @@
 Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.1.0
 (todavía sin versiones publicadas).
 
+## 2026-12-21
+
+- **Escritura entera o nada** (`trarin/archivos.py`): todo lo que escribe una sesión
+  (`.ptx`, `.als`, `.flp`) va a un temporal y se renombra al final; un trabajo matado o
+  un corte a mitad de camino ya no deja una sesión a medias con nombre definitivo.
+- **La línea de comandos revisa y anota como el servidor**: `golpes`, `cruces`, `ordenar`,
+  `midi`, `consolidar`, `grupos`, `show armar` y `escribir` vuelven a leer la sesión
+  escrita, la revisan, la comparan con el origen y dejan una línea en `trarin/notas.md`
+  (antes solo lo hacían las herramientas MCP). Pruebas en
+  `pruebas/test_linea_de_comandos.py`.
+- **`trarin instalar`** encuentra la configuración de Claude Desktop de la tienda de
+  Windows (`%LOCALAPPDATA%\Claude-Data\claude_<id>`).
+
 ## 2026-11-25
 
 - **Caché que solo lee datos** (`cache.py`, pruebas en `pruebas/test_cache.py`): un

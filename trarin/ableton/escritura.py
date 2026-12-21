@@ -12,6 +12,7 @@ como estaba. Se modifican:
 Al agregar elementos con Id global se actualiza NextPointeeId.
 """
 
+from ..archivos import escribir_bytes
 from math import log2
 from pathlib import Path
 import copy
@@ -205,5 +206,5 @@ def escribir(datos, plantilla, salida):
 
     texto = ET.tostring(raiz, encoding="unicode")
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + texto + "\n"
-    Path(salida).write_bytes(gzip.compress(xml.encode("utf-8")))
+    escribir_bytes(salida, gzip.compress(xml.encode("utf-8")))
     return salida

@@ -94,6 +94,27 @@ class Reemplazar(Base):
         self.assertEqual(Path(d["deshecho"]).read_bytes(), contenido)      # lo deshecho tampoco se pierde
 
 
+class EscribirEntero(Base):
+    def test_entero_o_nada(self):
+        from trarin.archivos import escribir_bytes
+        f = self.tmp / "sesion.ptx"
+        escribir_bytes(f, b"primera")
+        self.assertEqual(f.read_bytes(), b"primera")
+        with self.assertRaises(TypeError):
+            escribir_bytes(f, "esto no son bytes")            # falla a mitad de la escritura
+        self.assertEqual(f.read_bytes(), b"primera")          # lo que había sigue entero
+        self.assertEqual([x.name for x in self.tmp.iterdir()], ["sesion.ptx"])   # y no queda el temporal
+
+    def test_todos_los_que_escriben_sesiones_lo_usan(self):
+        import importlib
+        for nombre in ("comun", "consolidar", "luces", "nivelar", "servidor_mcp", "show", "__main__",
+                       "ableton.escritura", "flstudio.escritura", "protools.escritura"):
+            modulo = importlib.import_module("trarin." + nombre)
+            self.assertTrue(callable(getattr(modulo, "escribir_bytes", None)), nombre)
+            fuente = Path(modulo.__file__).read_text(encoding="utf-8")
+            self.assertNotRegex(fuente, r"write_bytes\((cifrar|gzip\.compress|escribir_eventos)\(", nombre)
+
+
 def _wav_estereo(ruta, muestras=100):
     datos = struct.pack("<" + "h" * (2 * muestras), *([1000, -1000] * muestras))
     fmt = struct.pack("<HHIIHH", 1, 2, 48000, 48000 * 4, 4, 16)

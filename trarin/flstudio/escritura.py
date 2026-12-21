@@ -11,6 +11,7 @@ cambios, el resultado es idéntico byte a byte). Se modifican:
 - inserts: volumen y paneo (registros del evento 225).
 """
 
+from ..archivos import escribir_bytes
 from pathlib import Path
 import struct
 
@@ -139,7 +140,7 @@ def escribir(datos, plantilla, salida):
             v = _mezcla(v, datos["mezcla"], original["mezcla"])
         nuevos.append((i, v))
 
-    Path(salida).write_bytes(escribir_eventos(cab, nuevos))
+    escribir_bytes(salida, escribir_eventos(cab, nuevos))
     return salida
 
 

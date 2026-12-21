@@ -18,6 +18,7 @@ Convenciones:
   patrón (todas sus apariciones).
 """
 
+from .archivos import escribir_bytes
 from pathlib import Path
 
 from .protools import tiempo as T
@@ -616,7 +617,7 @@ def _a_protools(comun, original, nativo, plantilla, salida):
                 return (r, []) if lote is None else None
             return f
         d, _ = en_lote(d, [una(n, a) for n, a in autos.items()])     # todas las pistas de una vez
-        Path(salida).write_bytes(cifrar(d))
+        escribir_bytes(salida, cifrar(d))
     return res
 
 

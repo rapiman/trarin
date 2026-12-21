@@ -13,6 +13,7 @@ conserva corrida). Solo propone; con salida escribe por `clip_gain.cambiar`.
 
 No toca faders: el nivel entre pistas se deja para el fader en Pro Tools."""
 
+from .archivos import escribir_bytes
 import math
 from pathlib import Path
 
@@ -133,7 +134,7 @@ def escribir(plan, salida):
         raise ValueError("el plan no tiene cambios")
     d = leer_descifrado(plan["sesion"])
     d2, resultado = cambiar(d, deltas)
-    Path(salida).write_bytes(cifrar(d2))
+    escribir_bytes(salida, cifrar(d2))
     r = tras_escribir(plan["sesion"], str(salida), f"nivelar a {plan['objetivo_db']} dBFS: clip gain de {len(deltas)} regiones")
     r["regiones"] = len(deltas)
     r["avisos"] = plan["avisos"] + comparten

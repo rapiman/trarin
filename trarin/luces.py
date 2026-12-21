@@ -13,6 +13,7 @@ puede fijar a mano por canción. Plan primero; con salida escribe la sesión
 nueva (pistas «Luz 1», «Luz 2», «Luz 3», un clip por canción) y, si puede,
 les pone el puerto y el canal de salida."""
 
+from .archivos import escribir_bytes
 import re
 
 from .protools import tiempo as T
@@ -158,7 +159,7 @@ def escribir(plan, salida):
             d = leer_descifrado(str(salida))
             cambios = {n: {"canal": c, "puerto": plan["puerto"]} for c, n in zip((1, 2, 3), NOMBRES) if plan["_notas"][c]}
             d2 = cambiar_salidas(d, cambios)
-            Path(salida).write_bytes(cifrar(d2))
+            escribir_bytes(salida, cifrar(d2))
             salidas = {n: leer_salidas(d2).get(n) for n in cambios}
         except Exception as e:
             avisos.append(f"no se pudo poner puerto y canal a las pistas de luces ({e}); asignarlos en Pro Tools: "

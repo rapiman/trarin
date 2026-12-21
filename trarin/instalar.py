@@ -29,6 +29,11 @@ def rutas_config():
             out.append(Path(app) / "Claude" / "claude_desktop_config.json")
         local = os.environ.get("LOCALAPPDATA")
         if local:
+            # la versión de la tienda de Windows guarda sus datos en Claude-Data\claude_<id>
+            # [visto en una instalación, 2026-12]; antes, dentro de Packages\Claude_<id>
+            for p in sorted((Path(local) / "Claude-Data").glob("*")):
+                if p.is_dir():
+                    out.append(p / "claude_desktop_config.json")
             for p in (Path(local) / "Packages").glob("Claude_*"):
                 out.append(p / "LocalCache" / "Roaming" / "Claude" / "claude_desktop_config.json")
     elif sys.platform == "darwin":

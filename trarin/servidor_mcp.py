@@ -7,6 +7,7 @@ son `reemplazar_sesion` y `deshacer`, y dejan lo anterior en Session File
 Backups.
 """
 
+from .archivos import escribir_bytes
 import json
 from pathlib import Path
 
@@ -829,7 +830,7 @@ def crear():
         p = _salida_nueva(salida)
         pistas = [(x["nombre"], x["tipo"]) for x in leer_comun(_existe(sesion))["pistas"]]
         grupos = grupos_por_nombre(pistas, r["grupos"], r.get("grupo_midi"))
-        p.write_bytes(cifrar(agregar_grupos(leer_descifrado(sesion), grupos)))
+        escribir_bytes(p, cifrar(agregar_grupos(leer_descifrado(sesion), grupos)))
         return {"salida": str(p), "grupos": [g["nombre"] for g in grupos], **tras_escribir(sesion, str(p), "grupos")}
 
     @herramienta
@@ -850,7 +851,7 @@ def crear():
         from .vistas import tras_escribir
         p = _salida_nueva(salida)
         d, n = reparar_desplazamientos(leer_descifrado(_existe(sesion)))
-        p.write_bytes(cifrar(d))
+        escribir_bytes(p, cifrar(d))
         return {"salida": str(p), "regiones_reparadas": n, "despues": revisar(str(p)),
                 **tras_escribir(sesion, str(p), f"MIDI: {n} clips vacíos reparados")}
 
@@ -878,7 +879,7 @@ def crear():
         if plan:
             return {"orden": filas}
         p = _salida_nueva(salida)
-        p.write_bytes(cifrar(reordenar(leer_descifrado(sesion), orden)))
+        escribir_bytes(p, cifrar(reordenar(leer_descifrado(sesion), orden)))
         problemas = verificar_orden(c, leer_comun(str(p)), orden)
         if problemas:
             p.unlink()
@@ -898,7 +899,7 @@ def crear():
         if not cambios:
             return {"salidas": S.leer_salidas(d)}
         p = _salida_nueva(salida)
-        p.write_bytes(cifrar(S.cambiar_salidas(d, cambios)))
+        escribir_bytes(p, cifrar(S.cambiar_salidas(d, cambios)))
         despues = S.leer_salidas(leer_descifrado(str(p)))
         mal = [k for k, v in cambios.items() if (despues.get(k) or {}).get("canal") != int(v["canal"])]
         if mal:
