@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Estado al 2026-11-13. Lo marcado ✅ está hecho y verificado; ⏳ está en curso o a medio
+Estado al 2026-12-21. Lo marcado ✅ está hecho y verificado; ⏳ está en curso o a medio
 camino; lo demás está pendiente. Las fases van en orden: cada una se apoya en la anterior.
 
 ## Fase 1 — Servidor MCP completo ✅
@@ -32,13 +32,6 @@ camino; lo demás está pendiente. Las fases van en orden: cada una se apoya en 
   canción y qué suena en un compás.
 - ✅ Revisión de nivel con fader, automatización y mute (`revisar_niveles`) y marcadores de
   sección escritos en la sesión (`marcar_secciones`).
-- **Timbre de vientos andinos y metales** (a la larga): asimetría de la onda (picos
-  positivos y negativos distintos, armónicos pares; pifilka, antara, trompeta, clarinete),
-  sonido rajado o áspero (modulación de 20 a 150 Hz, riqueza armónica), redoble o trémolo
-  (pulsación periódica de 4 a 15 Hz), batimientos (0,5 a 4 Hz) y multifonía o bitonal
-  (dos o más fundamentales no armónicas, como en la tarka). Necesita una envolvente de
-  1 ms y grabaciones de referencia para calibrar. Mientras tanto, el servidor sabe que no
-  lo mide y no lo inventa.
 
 Objetivo: que la IA pueda conversar sobre el sonido con alguien que apenas sabe describirlo
 («la pifilka que suena aguda al final») sin abrir los archivos.
@@ -106,8 +99,7 @@ Lo aprendido en Pizarrita Edit Pro y PizarriSound, que se reutiliza:
 
 - ✅ **Plantillas de reglas** con nombre (`plantillas`; cada quien guarda las suyas), usables como
   `reglas="plantilla:nombre[+extra.json]"` en consolidar y grupos.
-- ✅ **Luces por MIDI** (`luces`): las tres pistas del show según la convención. Pendiente:
-  verlas en Pro Tools.
+- ✅ **Luces por MIDI** (`luces`): las tres pistas del show según la convención.
 - ✅ **Hoja del show** para los músicos (`hoja_show`): orden, inicio, duración, tempo, compás,
   secciones y dónde entra cada pista, en Markdown junto a la sesión.
 
@@ -126,8 +118,6 @@ Lo aprendido en Pizarrita Edit Pro y PizarriSound, que se reutiliza:
 - ✅ **Primer show real**: hecho y tocado.
   Archivo de trabajo `base_show.ptx`, respaldos en Session File Backups, notas en
   `trarin/notas.md`.
-- ⏳ **Prueba con cinco canciones de otro disco**, con separación negativa y
-  cambios de tempo.
 - Investigar por qué un show grande tarda varios minutos en cerrarse en Pro Tools, aunque
   abre y guarda bien (experimento barato: medir con y sin `WaveCache.wfm`, con la mitad de
   las pistas y sin fundidos).
@@ -145,8 +135,7 @@ regiones con desplazamiento) se descubrieron abriendo Pro Tools. Pendiente:
   renombrar y mezcla sobreviven la ida y vuelta; la revisión da limpio en lo guardado por Pro
   Tools y acusa un ancla distinta de 0 en un show; una nota MIDI escrita por trarin se lee
   igual que la que dibujó Pro Tools (oráculo `PRUEBA_una_nota`); quitar en lote = de a una;
-  reordenar; cambiar canal MIDI. Sesiones chicas en `pruebas/sesiones/`. Pendiente: oráculos
-  con audio (clip a mitad de archivo, clip gain, cruces) guardados desde Pro Tools.
+  reordenar; cambiar canal MIDI. Sesiones chicas en `pruebas/sesiones/`.
 - ✅ **`trarin revisar`, lint de una sesión**, corre solo después de cada escritura:
   regiones con largo cero, fuera de su archivo o con el `0x2628` inconsistente; cantidad de
   hijos de `0x262A` y `0x1004` contra su campo u32; eventos de tempo contra el largo del
@@ -174,13 +163,9 @@ regiones con desplazamiento) se descubrieron abriendo Pro Tools. Pendiente:
 - ✅ `TRARIN_RAICES` (carpetas permitidas) y herramientas anotadas como de solo lectura o
   destructivas.
 - ✅ **Escritura entera o nada** (`archivos.escribir_bytes`: temporal y renombrar) en todo lo
-  que escribe una sesión (`.ptx`, `.als`, `.flp`). Pendiente: `aplicar` escribe la salida y,
-  si hay automatización, la vuelve a escribir; cada escritura es entera, pero si el proceso
-  muere entre las dos queda una sesión válida sin la automatización.
+  que escribe una sesión (`.ptx`, `.als`, `.flp`).
 - ✅ La línea de comandos **revisa y anota como el servidor** después de escribir una sesión
   (`golpes`, `cruces`, `ordenar`, `midi`, `consolidar`, `grupos`, `show armar`, `escribir`).
-  Pendiente: cada orden de `__main__.py` sigue repitiendo los pasos de su herramienta; falta
-  una sola función compartida.
 - ✅ `trarin instalar` encuentra la configuración de la versión de la tienda de Windows de
   Claude Desktop (`%LOCALAPPDATA%\Claude-Data\claude_<id>`), vista en una instalación.
 - ✅ La caché (`pickle`) solo acepta datos al leer: un archivo que pida cargar una clase o
@@ -199,6 +184,21 @@ regiones con desplazamiento) se descubrieron abriendo Pro Tools. Pendiente:
 - ✅ Armador de shows en lotes: un show real de 132 s a 53 s, mismos bytes.
 - ✅ Caché del modelo común en disco (`~/.trarin/cache`, llave ruta + fecha + tamaño): leer el
   show de 0,45 s a 0,04 s en las llamadas repetidas del MCP.
+
+## Ayuda para masterizar
+
+Objetivo: que la IA que llama a trarin proponga valores a partir de las fichas (LUFS,
+espectro) y trarin los escriba en la sesión. Los criterios los decide la IA; trarin
+recibe el mandado y lo ejecuta. Nada construido todavía.
+
+- Plugins: FabFilter Pro-Q (corta bajos, pasa bajos, bandas) y Pro-L (techo, ganancia), en
+  la versión instalada. Un saturador queda para después.
+- Dónde: en el show entero, una canción, un auxiliar o una pista.
+- Objetivos de sonoridad integrada y pico real según el destino (streaming y otros).
+- Ciclo: proponer, bounce en Pro Tools, medir, corregir.
+- Punto de partida: trarin ya lee los valores de un plugin de FabFilter (chunk `FFBS`,
+  lista de float32 sin nombres) y copia inserts entre sesiones. Falta saber qué valor es
+  qué parámetro, escribirlos y poner un plugin en una pista que no lo tiene.
 
 ## Conversión entre programas
 
