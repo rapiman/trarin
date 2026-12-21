@@ -22,7 +22,7 @@ ESPERADAS = {
     "reparar_midi", "salidas_midi", "golpes_a_midi", "nivelar", "proponer_tempo", "escribir_sesion",
     "reemplazar_sesion", "respaldos_sesion", "deshacer", "fichas_calcular", "ficha", "ficha_midi", "parecidos",
     "buscar_sonidos", "mapa_cancion", "que_suena", "revisar_niveles", "onda", "escuchar", "exportar_pizarrita",
-    "medir_bpm", "convertir_audio", "convertir_sesion", "trabajo_esperar", "trabajo_estado", "trabajo_matar", "trabajos_recientes",
+    "medir_bpm", "convertir_audio", "convertir_sesion", "repartir_inserts", "trabajo_esperar", "trabajo_estado", "trabajo_matar", "trabajos_recientes",
 }
 
 

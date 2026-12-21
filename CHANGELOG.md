@@ -13,6 +13,11 @@ Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.
   Probado con 49 proyectos reales de FL 21: 41 pasan con las mismas notas y la revisión
   limpia, y 8 no tienen nada en la playlist. Todavía no se abrió ninguna en Pro Tools.
   Pruebas en `pruebas/test_convertir.py`, con un `.flp` armado en la misma prueba.
+- **Un insert por canal** (`trarin repartir tema.flp -o copia.flp`, herramienta
+  `repartir_inserts`): copia de un proyecto de FL Studio con cada canal que suena en un
+  insert propio del mezclador, para exportar un audio por canal con «Split mixer tracks».
+  Los canales movidos salen secos y se avisa qué efectos dejan atrás. En un proyecto real
+  cambian solo los bytes del insert de cada canal. Todavía no se abrió la copia en FL Studio.
 - **Clips cortados de FL Studio**: la lectura entrega el tramo que usa un clip cortado
   en la playlist (`desde_ticks` en un patrón; `desde_ms` y `hasta_ms` en un clip de
   audio). La unidad del audio se dedujo de clips sin estirar.

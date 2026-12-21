@@ -221,3 +221,64 @@ def a_protools(origen, salida, plantilla=None):
             "pistas": [{"nombre": p["nombre"], "tipo": p["tipo"], "clips": len(p["clips"])} for p in pistas],
             "clips_midi": n_midi, "clips_audio": n_audio,
             "archivos": [a["ruta"] for a in archivos], "avisos": avisos}
+
+
+# ------------------------------------------------- un insert del mezclador por canal
+
+_SUENAN = ("sampler", "generador", "instrumento")
+INSERTS = 125           # inserts del mezclador de FL Studio, sin el Master ni el «Current»
+
+
+def repartir_inserts(origen, salida):
+    """Copia de un .flp con cada canal que suena en un insert propio del mezclador,
+    para exportar desde FL Studio un audio por canal («Split mixer tracks»). Se
+    mueven a un insert libre los canales que van al Master o que comparten insert;
+    el que ya está solo en el suyo no se toca. Un canal movido deja de pasar por los
+    efectos del insert que tenía: sale seco. No toca 'origen'. Devuelve
+    {'salida', 'canales': [{canal, nombre, antes, insert, movido}], 'avisos'}."""
+    from .flstudio import escribir, leer
+    from .flstudio.proyecto import E_INSERT, leer_eventos
+    origen, salida = Path(origen), Path(salida)
+    if origen.suffix.lower() != ".flp" or salida.suffix.lower() != ".flp":
+        raise ErrorConversion("origen y salida deben ser proyectos de FL Studio (.flp)")
+    if salida.exists():
+        raise ErrorConversion(f"ya existe: {salida} (elija otro nombre)")
+    n = leer(str(origen))
+    en_archivo = sum(1 for i, _ in leer_eventos(origen.read_bytes())[1] if i == E_INSERT)
+    tope = min(INSERTS, en_archivo - 2)
+    suenan = [c for c in n["canales"] if c.get("tipo") in _SUENAN]
+    por_insert = {}
+    for c in suenan:
+        por_insert.setdefault(c.get("insert"), []).append(c)
+    ocupados = {m["numero"] for m in n["mezcla"]}
+    libres = [k for k in range(1, tope + 1) if k not in ocupados]
+    filas, avisos, con_efectos = [], [], {}
+    efectos = {m["numero"]: [e.get("nombre") or e.get("plugin") for e in m["efectos"]] for m in n["mezcla"]}
+    for c in suenan:
+        antes = c.get("insert")
+        solo = antes is not None and antes > 0 and len(por_insert[antes]) == 1
+        if not solo:
+            if not libres:
+                raise ErrorConversion(f"no quedan inserts libres en el mezclador ({tope}) para repartir "
+                                      f"{len(suenan)} canales")
+            c["insert"] = libres.pop(0)
+            if efectos.get(antes):
+                con_efectos.setdefault(antes, []).append(c.get("nombre"))
+        filas.append({"canal": c["indice"], "nombre": c.get("nombre"), "antes": antes, "insert": c["insert"],
+                      "movido": not solo})
+    if not any(f["movido"] for f in filas):
+        raise ErrorConversion(f"{origen.name}: cada canal ya tiene su insert; no hay nada que repartir")
+    for num, nombres in con_efectos.items():
+        avisos.append(f"salen sin los efectos del insert {num} ({', '.join(map(str, efectos[num]))}): "
+                      + ", ".join(map(str, nombres)))
+    for f in filas:
+        if not f["movido"] and efectos.get(f["antes"]):
+            avisos.append(f"{f['nombre']!r} sigue solo en el insert {f['antes']} y sale con sus efectos "
+                          f"({', '.join(map(str, efectos[f['antes']]))})")
+    escribir(n, str(origen), str(salida))
+    quedo = {c["indice"]: c.get("insert") for c in leer(str(salida))["canales"]}
+    mal = [f["nombre"] for f in filas if quedo.get(f["canal"]) != f["insert"]]
+    if mal or len({f["insert"] for f in filas}) != len(filas):
+        salida.unlink()
+        raise ErrorConversion(f"la verificación falló, no se escribió (canales: {mal})")
+    return {"salida": str(salida), "canales": filas, "avisos": avisos}

@@ -105,6 +105,31 @@ class Convertir(unittest.TestCase):
             a_protools(vacio, self.tmp / "vacio.ptx")
         self.assertFalse((self.tmp / "vacio.ptx").exists())
 
+    def test_repartir_inserts(self):
+        from trarin.convertir import repartir_inserts
+        from trarin.flstudio import leer
+        # tres canales: dos comparten el insert 1 (con nombre) y uno está solo en el 3
+        eventos = [(199, b"21.2.2.3914\0")]
+        for k, insert in enumerate((1, 1, 3)):
+            eventos += [(64, struct.pack("<H", k)), (21, bytes([0])), (203, _texto(f"Canal {k}")), (22, bytes([insert]))]
+        eventos += [(65, struct.pack("<H", 1)), (224, _nota(0, 0, 24, 60)), (99, struct.pack("<H", 0)),
+                    (233, _item(0, 1, 96, 1))]
+        for k in range(127):
+            eventos += ([(204, _texto("Tambores"))] if k == 1 else []) + [(236, bytes(4))]
+        flp = self.tmp / "tres.flp"
+        flp.write_bytes(escribir_eventos({"formato": 0, "canales": 3, "ppq": 96}, eventos))
+        antes = flp.read_bytes()
+        informe = repartir_inserts(flp, self.tmp / "tres_separado.flp")
+        self.assertEqual([(f["canal"], f["antes"], f["insert"], f["movido"]) for f in informe["canales"]],
+                         [(0, 1, 2, True), (1, 1, 4, True), (2, 3, 3, False)])      # el 1 tiene nombre: no se usa
+        self.assertEqual([c["insert"] for c in leer(str(self.tmp / "tres_separado.flp"))["canales"]], [2, 4, 3])
+        self.assertEqual(flp.read_bytes(), antes)
+        with self.assertRaises(ErrorConversion):                 # ya existe
+            repartir_inserts(flp, self.tmp / "tres_separado.flp")
+        with self.assertRaises(ErrorConversion):                 # ya repartido: nada que hacer
+            repartir_inserts(self.tmp / "tres_separado.flp", self.tmp / "otra.flp")
+        self.assertFalse((self.tmp / "otra.flp").exists())
+
     def test_linea_de_comandos(self):
         entorno = dict(os.environ, PYTHONPATH=str(RAIZ) + os.pathsep + os.environ.get("PYTHONPATH", ""))
         entorno.pop("PYTHONIOENCODING", None)

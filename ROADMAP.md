@@ -5,7 +5,7 @@ camino; lo demás está pendiente. Las fases van en orden: cada una se apoya en 
 
 ## Fase 1 — Servidor MCP completo ✅
 
-- ✅ 54 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
+- ✅ 55 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
   de audio, comparar versiones, también por canción, uniones entre canciones, comparar con
   la sesión original), revisión (lint), notas y respaldos (reemplazar, deshacer), consolidar
   y grupos con su plan y plantillas con nombre, bpm y tempo propuesto, conversión de audio,
@@ -219,6 +219,12 @@ de instrumento vacía; los clips de la vista Session de Ableton se llevan.
   sesión, pistas mono o estéreo, tramo del archivo de los clips cortados), pero Pro
   Tools escribe cada archivo nuevo copiando otro de la sesión y la plantilla no tiene
   ninguno. Falta una plantilla guardada en Pro Tools con un clip de audio corto.
+- ⏳ **Audio generado más MIDI** (decidido el 2026-12-21): cada canal pasa como una pista
+  de audio con lo que suena en FL Studio, seco, y además su pista de instrumento con el
+  MIDI. El audio se exporta a mano desde FL Studio con «Split mixer tracks», a una
+  carpeta junto al proyecto. ✅ `trarin repartir` (`repartir_inserts`) deja una copia del
+  `.flp` con un insert por canal. Falta: ver cómo nombra FL Studio los archivos
+  exportados (un export de prueba), recogerlos en `convertir` y la plantilla con audio.
 - Pendiente en esta dirección: patrones que no están en la playlist, mezclador de FL
   Studio (volumen y paneo de inserts hacia auxiliares), audio estirado, audio que no es
   WAV, sesiones a 44,1 y 96 kHz, canales de sampler como audio colocado en cada nota

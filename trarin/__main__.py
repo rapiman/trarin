@@ -142,6 +142,10 @@ def main(argv=None):
     cs.add_argument("origen", help="proyecto .flp")
     cs.add_argument("salida", help="sesión .ptx nueva")
     cs.add_argument("--plantilla", help="sesión .ptx con una pista de cada tipo (por defecto la de trarin, 48 kHz)")
+    rp = sub.add_parser("repartir", help="copia de un .flp con cada canal en un insert propio del mezclador, para "
+                                         "exportar desde FL Studio un audio por canal")
+    rp.add_argument("origen", help="proyecto .flp")
+    rp.add_argument("-o", "--salida", required=True, help="proyecto .flp nuevo")
     gr = sub.add_parser("grupos", help="crea grupos de pistas en una copia de una sesión .ptx según los nombres")
     gr.add_argument("sesion")
     gr.add_argument("reglas", help='JSON: {"grupos": [{"nombre", "patron", "tipo": "ambos"|"mezcla"}], "grupo_midi": "MIDI"}')
@@ -581,6 +585,18 @@ def main(argv=None):
                 p.error(f"{a.salida} ya existe")
             escribir_bytes(a.salida, cifrar(agregar_grupos(leer_descifrado(a.sesion), grupos)))
             _escrito(a.salida, a.sesion, "grupos")
+        return
+    if a.orden == "repartir":
+        from .convertir import ErrorConversion, repartir_inserts
+        try:
+            informe = repartir_inserts(a.origen, a.salida)
+        except ErrorConversion as e:
+            p.error(str(e))
+        print(f"escrito {informe['salida']}")
+        for x in informe["canales"]:
+            print(f"  insert {x['insert']:>3}  {x['nombre']}" + (f"  (antes {x['antes']})" if x["movido"] else ""))
+        for x in informe["avisos"]:
+            print(f"  aviso: {x}")
         return
     if a.orden == "convertir":
         from .convertir import ErrorConversion, a_protools

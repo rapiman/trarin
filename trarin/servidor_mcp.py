@@ -1042,6 +1042,21 @@ def crear():
             raise ValueError(str(e)) from e
         return {**informe, **tras_escribir(None, str(p), "convertida desde FL Studio")}
 
+    @herramienta
+    def repartir_inserts(origen: str, salida: str) -> dict:
+        """Copia NUEVA de un proyecto de FL Studio (.flp) con cada canal que suena en
+        un insert propio del mezclador, para exportar desde FL Studio un audio por
+        canal (Export con «Split mixer tracks»). Mueve a un insert libre los canales
+        que van al Master o comparten insert; esos salen secos, sin los efectos del
+        insert que tenían ('avisos' dice cuáles). No toca el original. Devuelve el
+        insert de cada canal. Falla sin escribir si 'salida' ya existe."""
+        from .convertir import ErrorConversion, repartir_inserts as repartir
+        p = _salida_nueva(salida)
+        try:
+            return repartir(_existe(origen), str(p))
+        except ErrorConversion as e:
+            raise ValueError(str(e)) from e
+
     # ------------------------------------------------------------ trabajos
 
     @herramienta
