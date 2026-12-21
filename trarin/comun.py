@@ -350,6 +350,7 @@ def _desde_flstudio(n):
                         "id": f"{a_i}:{i_i}:{canal}", "tipo": "midi",
                         "nombre": pat.get("nombre") or f"Patrón {it['patron']}",
                         "patron": it["patron"], "tick": it["tick"], "largo_ticks": it["largo_ticks"],
+                        **({"desde_ticks": it["desde_ticks"]} if it.get("desde_ticks") else {}),
                         "notas": [{"tick": nt["tick"], "largo_ticks": nt["largo_ticks"], "nota": nt["nota"],
                                    "velocidad": nt["velocidad"]} for nt in pat["notas"] if nt["canal"] == canal],
                     })
@@ -360,7 +361,8 @@ def _desde_flstudio(n):
                     idx[ruta] = len(archivos)
                     archivos.append({"id": idx[ruta], "ruta": ruta})
                 p["clips"].append({"id": f"{a_i}:{i_i}:{it['canal']}", "tipo": "audio", "nombre": p["nombre"],
-                                   "tick": it["tick"], "largo_ticks": it["largo_ticks"], "archivo": idx[ruta]})
+                                   "tick": it["tick"], "largo_ticks": it["largo_ticks"], "archivo": idx[ruta],
+                                   **{k: it[k] for k in ("desde_ms", "hasta_ms") if k in it}})
     for p in pistas.values():
         p.pop("archivo_sampler", None)
         p["clips"].sort(key=lambda c: c["tick"])

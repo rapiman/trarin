@@ -5,6 +5,19 @@ Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.
 
 ## 2026-12-21
 
+- **De FL Studio a Pro Tools** (`trarin convertir tema.flp tema.ptx`, herramienta
+  `convertir_sesion`, `trarin/convertir.py`): una sesión nueva a 48 kHz con el tempo, el
+  compás, los marcadores y cada canal con notas como pista de instrumento vacía, con un
+  clip MIDI por cada aparición del patrón en la playlist. Informa lo que deja afuera
+  (plugins, mezclador, automatización y, por ahora, los clips de audio de la playlist).
+  Probado con 49 proyectos reales de FL 21: 41 pasan con las mismas notas y la revisión
+  limpia, y 8 no tienen nada en la playlist. Todavía no se abrió ninguna en Pro Tools.
+  Pruebas en `pruebas/test_convertir.py`, con un `.flp` armado en la misma prueba.
+- **Clips cortados de FL Studio**: la lectura entrega el tramo que usa un clip cortado
+  en la playlist (`desde_ticks` en un patrón; `desde_ms` y `hasta_ms` en un clip de
+  audio). La unidad del audio se dedujo de clips sin estirar.
+- Hoja de ruta: quedan la ayuda para masterizar y la conversión entre programas, y se
+  quitaron los pendientes descartados.
 - **Escritura entera o nada** (`trarin/archivos.py`): todo lo que escribe una sesión
   (`.ptx`, `.als`, `.flp`) va a un temporal y se renombra al final; un trabajo matado o
   un corte a mitad de camino ya no deja una sesión a medias con nombre definitivo.

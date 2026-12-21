@@ -5,7 +5,7 @@ camino; lo demás está pendiente. Las fases van en orden: cada una se apoya en 
 
 ## Fase 1 — Servidor MCP completo ✅
 
-- ✅ 53 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
+- ✅ 54 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
   de audio, comparar versiones, también por canción, uniones entre canciones, comparar con
   la sesión original), revisión (lint), notas y respaldos (reemplazar, deshacer), consolidar
   y grupos con su plan y plantillas con nombre, bpm y tempo propuesto, conversión de audio,
@@ -74,7 +74,6 @@ Objetivo: que la IA pueda conversar sobre el sonido con alguien que apenas sabe 
   los auxiliares por los que pasa cada pista y el master (sin plugins); una pista sola o
   todas por separado, con mezcla o en crudo.
 - ✅ Puente con Pizarrita (`exportar_pizarrita`): montaje de Edit Pro + mezcla MP3 + WAV.
-  Pendiente del lado de Pizarrita: importar el montaje en una idea (subir archivos y pegarlo).
 
 Una mezcla rápida de un tramo (clips, clip gain, fundidos, paneo, fader y su automatización,
 mute; sin plugins) en un archivo liviano para escuchar desde cualquier lado.
@@ -118,9 +117,6 @@ Lo aprendido en Pizarrita Edit Pro y PizarriSound, que se reutiliza:
 - ✅ **Primer show real**: hecho y tocado.
   Archivo de trabajo `base_show.ptx`, respaldos en Session File Backups, notas en
   `trarin/notas.md`.
-- Investigar por qué un show grande tarda varios minutos en cerrarse en Pro Tools, aunque
-  abre y guarda bien (experimento barato: medir con y sin `WaveCache.wfm`, con la mitad de
-  las pistas y sin fundidos).
 - **Borrar o rehacer un clip que tiene un fundido cruzado** (por `aplicar`): sigue sin
   poderse. Para agregar crossfades ya no hace falta (`cruces` no toca los clips).
 
@@ -129,7 +125,7 @@ Lo aprendido en Pizarrita Edit Pro y PizarriSound, que se reutiliza:
 Los tres últimos errores graves (ancla de la línea de tiempo, convención CERO de las notas,
 regiones con desplazamiento) se descubrieron abriendo Pro Tools. Pendiente:
 
-- ✅ **Pruebas de regresión** (`python -m unittest discover -s pruebas`, 50 pruebas, 15 s; corren solas en GitHub en Linux,
+- ✅ **Pruebas de regresión** (`python -m unittest discover -s pruebas`, 54 pruebas, 15 s; corren solas en GitHub en Linux,
   Windows y Mac con cada cambio):
   descifrar → cifrar mismos bytes; aplicar sin cambios deja el modelo igual; tempo con ancla,
   renombrar y mezcla sobreviven la ida y vuelta; la revisión da limpio en lo guardado por Pro
@@ -205,24 +201,28 @@ recibe el mandado y lo ejecuta. Nada construido todavía.
 Objetivo: convertir en todas las direcciones entre Pro Tools, Ableton y FL Studio,
 todo salvo los plugins (no se pueden traducir).
 
-1. Plantillas vacías en el repositorio. Hechas en el equipo: Pro Tools (44,1, 48 y
-   96 kHz y una sesión con una pista de cada tipo) y FL Studio. Ableton: falta, porque
-   Live no está autorizado y no deja guardar; alternativa: `DefaultLiveSet.als` de
-   las pruebas.
-2. Hacia Pro Tools (desde Ableton y FL Studio): crear pistas de audio desde la sesión
-   de pistas modelo, convertir los archivos de audio a WAV mono a la frecuencia de la
-   sesión.
-3. Hacia Ableton: crear pistas, clips, envíos y automatización en el XML.
-4. Hacia FL Studio: crear canales, patrones y elementos de la playlist.
+Decidido (2026-12-21): se parte por FL Studio; Ableton queda para después (Live no
+está autorizado en el equipo y no deja guardar una plantilla); el audio hacia Pro Tools
+va en copias convertidas en `Audio Files`; las pistas con instrumento pasan como pista
+de instrumento vacía; los clips de la vista Session de Ableton se llevan.
 
-Preguntas abiertas antes de construir:
-
-- Plantilla de Ableton: `DefaultLiveSet.als` o autorizar Live.
-- Audio hacia Pro Tools: crear copias convertidas en `Audio Files`; frecuencia de la
-  sesión según la mayoría de los archivos o indicada.
-- Canales de FL Studio con notas: pista MIDI o audio colocado en cada nota.
-- Pistas MIDI con instrumento: pista de instrumento vacía o pista MIDI.
-- Clips de la vista Session de Ableton: ignorar o llevar.
+- ✅ **FL Studio → Pro Tools, primera parte** (`trarin convertir`, herramienta
+  `convertir_sesion`, `trarin/convertir.py`): sesión nueva a 48 kHz desde la plantilla
+  con una pista de cada tipo (`plantillas/pistas_48k.ptx`); tempo, compás, marcadores y
+  cada canal con notas como pista de instrumento con un clip MIDI por aparición del
+  patrón; de un clip cortado en la playlist pasan solo las notas de su tramo. Probado
+  con 49 proyectos reales de FL 21: 41 pasan con las mismas notas (124 690) y la
+  revisión limpia; 8 no tienen nada en la playlist. Falta abrir una en Pro Tools.
+- ⏳ **Audio de la playlist**: el código está (copias a WAV mono a la frecuencia de la
+  sesión, pistas mono o estéreo, tramo del archivo de los clips cortados), pero Pro
+  Tools escribe cada archivo nuevo copiando otro de la sesión y la plantilla no tiene
+  ninguno. Falta una plantilla guardada en Pro Tools con un clip de audio corto.
+- Pendiente en esta dirección: patrones que no están en la playlist, mezclador de FL
+  Studio (volumen y paneo de inserts hacia auxiliares), audio estirado, audio que no es
+  WAV, sesiones a 44,1 y 96 kHz, canales de sampler como audio colocado en cada nota
+  (depende de qué sea el canal; por ahora todo canal con notas pasa como MIDI).
+- Después: Pro Tools → FL Studio (crear canales, patrones y elementos de la playlist) y
+  Ableton en las dos direcciones (crear pistas, clips, envíos y automatización en el XML).
 
 ## Modelo común
 

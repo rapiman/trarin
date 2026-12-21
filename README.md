@@ -84,7 +84,14 @@ trarin grupos show.ptx grupos.json -o show_grupos.ptx    # grupos de pistas por 
 trarin consolidar show.ptx reglas.json -o show_v2.ptx    # junta pistas del mismo instrumento (--plan: solo muestra)
 trarin bpm bombo.wav                                     # tempo de un audio
 trarin convertir-audio voz.wav voz48 --frecuencia 48000 --mono   # voz48.L.wav y voz48.R.wav
+trarin convertir tema.flp tema.ptx                       # de FL Studio a una sesión nueva de Pro Tools
 ```
+
+`trarin convertir` pasa el tempo, el compás, los marcadores y las notas (cada canal
+con notas queda como pista de instrumento vacía, con un clip MIDI por cada aparición
+del patrón en la playlist). No pasan los plugins, el mezclador ni la automatización, y
+por ahora tampoco los clips de audio de la playlist; la orden avisa de todo lo que dejó
+afuera. La sesión queda a 48 kHz.
 
 `trarin --help` lista todas las órdenes (`midi`, `ordenar`, `cruces`, `golpes`,
 `luces`, `onda`, `nivelar`, `editar`, `origen`, `respaldos`, `tempo`, `hoja`,
@@ -137,7 +144,7 @@ Python con que se corrió. A mano, dentro de `mcpServers`:
 
 Cualquier otro cliente MCP sirve igual: el servidor es `trarin mcp`, por stdio.
 
-Herramientas (53), pensadas para que la IA sepa lo necesario sin leer la sesión
+Herramientas (54), pensadas para que la IA sepa lo necesario sin leer la sesión
 entera:
 
 | Grupo | Herramientas |
@@ -146,6 +153,7 @@ entera:
 | Notas del proyecto | `notas`, `anotar` |
 | Shows | `compatibilidad`, `planear_show`, `armar_show`, `hoja_show`, `luces` |
 | Cambiar una sesión | `plan_consolidar`, `consolidar`, `plan_grupos`, `crear_grupos`, `plantillas`, `ordenar_pistas`, `editar_clips`, `cruces`, `marcar_secciones`, `reparar_midi`, `salidas_midi`, `golpes_a_midi`, `nivelar`, `proponer_tempo`, `escribir_sesion` |
+| De un programa a otro | `convertir_sesion` (FL Studio → Pro Tools) |
 | Una sola sesión con respaldos | `reemplazar_sesion`, `respaldos_sesion`, `deshacer` |
 | Sonido | `fichas_calcular`, `ficha`, `ficha_midi`, `parecidos`, `buscar_sonidos`, `mapa_cancion`, `que_suena`, `revisar_niveles`, `onda`, `escuchar`, `exportar_pizarrita`, `medir_bpm`, `convertir_audio` |
 | Trabajos | `trabajo_esperar`, `trabajo_estado`, `trabajo_matar`, `trabajos_recientes` |

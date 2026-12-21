@@ -12,7 +12,7 @@ import os
 import pickle
 from pathlib import Path
 
-VERSION = 4            # subir cuando cambie la forma del modelo: invalida todo (4: tipo «instrumento»)
+VERSION = 5            # subir cuando cambie la forma del modelo: invalida todo (5: cortes de los clips de FL Studio)
 MAXIMO = 200
 
 

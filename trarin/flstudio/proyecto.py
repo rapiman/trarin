@@ -286,7 +286,11 @@ def _notas(v, escala):
 def _playlist(v, escala, pistas_max, tam_item):
     """Items de playlist: 32 bytes (60 desde FL 21). Posición u32, base u16,
     índice u16 (mayor que la base = patrón), largo u32, pista u16 invertida
-    (pistas_max − valor; 500 pistas desde FL 12.9, 199 antes)."""
+    (pistas_max − valor; 500 pistas desde FL 12.9, 199 antes). En +24 y +28, el
+    tramo que se usa cuando el clip está cortado (−1 = entero): en un patrón, dos
+    i32 en pulsos ('desde_ticks'); en un clip de audio, dos float32 en
+    milisegundos del archivo ('desde_ms', 'hasta_ms'). Visto en proyectos de
+    FL 21; la unidad del audio se dedujo de clips sin estirar."""
     tam = tam_item
     out = []
     for k in range(0, len(v) - tam + 1, tam):
@@ -294,8 +298,14 @@ def _playlist(v, escala, pistas_max, tam_item):
         item = {"tick": pos * escala, "largo_ticks": largo * escala, "pista": pistas_max - pista}
         if indice > base:
             item["patron"] = indice - base
+            desde = struct.unpack_from("<i", v, k + 24)[0]
+            if desde > 0:
+                item["desde_ticks"] = desde * escala
         else:
             item["canal"] = indice
+            desde, hasta = struct.unpack_from("<ff", v, k + 24)
+            if desde >= 0 and hasta > desde:        # −1 o NaN: el archivo entero
+                item["desde_ms"], item["hasta_ms"] = round(desde, 3), round(hasta, 3)
         out.append(item)
     return out
 

@@ -137,6 +137,11 @@ def main(argv=None):
     cv.add_argument("--frecuencia", type=int, required=True)
     cv.add_argument("--bits", type=int, help="16, 24, 32 o -32 (flotante); por defecto los del original")
     cv.add_argument("--mono", action="store_true", help="un archivo mono por canal, como los usa Pro Tools")
+    cs = sub.add_parser("convertir", help="pasa un proyecto de FL Studio (.flp) a una sesión nueva de Pro Tools "
+                                          "(.ptx), sin los plugins")
+    cs.add_argument("origen", help="proyecto .flp")
+    cs.add_argument("salida", help="sesión .ptx nueva")
+    cs.add_argument("--plantilla", help="sesión .ptx con una pista de cada tipo (por defecto la de trarin, 48 kHz)")
     gr = sub.add_parser("grupos", help="crea grupos de pistas en una copia de una sesión .ptx según los nombres")
     gr.add_argument("sesion")
     gr.add_argument("reglas", help='JSON: {"grupos": [{"nombre", "patron", "tipo": "ambos"|"mezcla"}], "grupo_midi": "MIDI"}')
@@ -576,6 +581,18 @@ def main(argv=None):
                 p.error(f"{a.salida} ya existe")
             escribir_bytes(a.salida, cifrar(agregar_grupos(leer_descifrado(a.sesion), grupos)))
             _escrito(a.salida, a.sesion, "grupos")
+        return
+    if a.orden == "convertir":
+        from .convertir import ErrorConversion, a_protools
+        try:
+            informe = a_protools(a.origen, a.salida, a.plantilla)
+        except ErrorConversion as e:
+            p.error(str(e))
+        _escrito(informe["salida"], None, "convertida desde FL Studio")
+        for x in informe["pistas"]:
+            print(f"  {x['tipo']:<12} {x['nombre']}: {x['clips']} clips")
+        for x in informe["avisos"]:
+            print(f"  aviso: {x}")
         return
     if a.orden in ("bpm", "convertir-audio"):
         from . import audio
