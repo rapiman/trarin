@@ -65,8 +65,10 @@ Objetivo: que la IA pueda conversar sobre el sonido con alguien que apenas sabe 
   con una pista o un WAV de referencia, y en qué difiere cada resultado.
 - ✅ Búsquedas por descripción (`buscar_sonidos`): «qué pistas son agudas y percusivas en
   una canción», «nota la», «que saturen».
+- ✅ Comparar tramos (un golpe o una frase, no la pista entera): `desde_compas`,
+  `hasta_compas` y `ventana_compases` en `parecidos`.
 - Pendiente: afinar los pesos de los rasgos con casos reales (hoy calibrados a ojo con el
-  show real) y comparar tramos (un golpe suelto, no la pista entera).
+  show real). Necesita ejemplos de pares que suenan parecidos y el orden no lo refleja.
 
 ## Fase 4 — Escuchar sin abrir Pro Tools
 
