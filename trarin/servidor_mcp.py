@@ -75,6 +75,9 @@ Reglas:
   toma y entrega la medición y un consejo de ganancia (`trabajo_matar` corta sin medir).
   Partir por una toma corta de nivel. Metrónomo o referencia: pedirle audífonos, para que no se cuele en
   el micrófono, o usar solo_cuenta. Las tomas de un proyecto van con 'proyecto'.
+- Con las tomas listas: `cortar_golpes` las parte en golpes sueltos por fuerza (primero el plan,
+  y mostrarlo) y `comparar_tomas` dice cuál quedó mejor en lo técnico y por qué; la decisión
+  final es de la persona, escuchando.
 """
 
 
@@ -155,7 +158,7 @@ SOLO_LEEN = {
     "comparar_con_original", "uniones", "revisar", "revisar_midi", "paneo_live", "notas", "compatibilidad",
     "planear_show", "plan_consolidar", "plan_grupos", "respaldos_sesion", "ficha_midi",
     "buscar_sonidos", "revisar_niveles", "trabajo_esperar", "trabajo_estado", "trabajos_recientes",
-    "entradas_audio",
+    "entradas_audio", "comparar_tomas",
 }       # «parecidos» y «ficha» no: con un WAV suelto calculan y guardan su ficha
 MUEVEN_O_DETIENEN = {"reemplazar_sesion", "deshacer", "trabajo_matar"}
 
@@ -1147,6 +1150,27 @@ def crear():
         nivel, cómo cayeron contra el metrónomo y un consejo de ganancia."""
         from . import trabajos
         return trabajos.parar_grabacion(id)
+
+    @herramienta
+    def cortar_golpes(toma: str, plan: bool = True, carpeta: str = "", nombre: str = "", capas: int = 3) -> dict:
+        """Corta una toma de golpes sueltos en un WAV por golpe, para un sampler:
+        nombre_suave_01.wav, nombre_medio_01.wav, nombre_fuerte_01.wav… con el
+        nivel original y fundidos cortos. Deja fuera, diciendo por qué, los que
+        saturan y los que el golpe siguiente les corta la cola; avisa los que
+        suenan distinto a los demás. plan=True (por omisión) solo muestra; con
+        plan=False escribe en una carpeta nueva (<toma>_golpes al lado, o
+        'carpeta'). capas: grupos de fuerza, hasta 3; usa menos si los golpes no
+        se distinguen. La toma no se toca."""
+        from . import tomas
+        return tomas.cortar(_existe(toma), str(_dentro(carpeta)) if carpeta else "", nombre, capas, plan)
+
+    @herramienta
+    def comparar_tomas(tomas: list[str], bpm: float = 0, compas: str = "4/4") -> dict:
+        """Ordena varias tomas WAV de lo mismo, de mejor a peor, y dice por qué:
+        saturación (y en qué segundo), golpes disparejos y dónde se cae o corre el
+        pulso. bpm: si se grabaron con metrónomo, mide contra él. Solo lee."""
+        from .tomas import comparar
+        return comparar([_existe(t) for t in tomas], bpm, compas)
 
     # ------------------------------------------------------------ trabajos
 

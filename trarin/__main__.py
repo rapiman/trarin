@@ -163,6 +163,17 @@ def main(argv=None):
     gb.add_argument("--referencia", help="WAV que suena mientras se graba (una base, otra toma)")
     gb.add_argument("--referencia-volumen", type=float, default=-6.0, help="volumen de la referencia en dB (por defecto -6)")
     gb.add_argument("--referencia-desde", type=float, default=0.0, help="segundo desde el que suena la referencia")
+    ct = sub.add_parser("cortar", help="corta una toma en golpes sueltos por fuerza, para un sampler; sin --escribir solo "
+                                       "muestra el plan (requiere trarin[audio])")
+    ct.add_argument("toma")
+    ct.add_argument("--escribir", action="store_true")
+    ct.add_argument("--carpeta", default="", help="carpeta nueva (por defecto <toma>_golpes, al lado)")
+    ct.add_argument("--nombre", default="", help="nombre de los archivos (por defecto el de la toma)")
+    ct.add_argument("--capas", type=int, default=3, choices=[1, 2, 3], help="grupos de fuerza, a lo más (por defecto 3)")
+    tm = sub.add_parser("tomas", help="compara varias tomas WAV de lo mismo y dice cuál quedó mejor y por qué (solo lee)")
+    tm.add_argument("tomas", nargs="+")
+    tm.add_argument("--bpm", type=float, default=0.0, help="si se grabaron con metrónomo")
+    tm.add_argument("--compas", default="4/4")
     cs = sub.add_parser("convertir", help="pasa un proyecto de FL Studio (.flp) a una sesión nueva de Pro Tools "
                                           "(.ptx), sin los plugins")
     cs.add_argument("origen", help="proyecto .flp")
@@ -637,6 +648,21 @@ def main(argv=None):
             print(f"  {x['tipo']:<12} {x['nombre']}: {x['clips']} clips")
         for x in informe["avisos"]:
             print(f"  aviso: {x}")
+        return
+    if a.orden in ("cortar", "tomas"):
+        from . import tomas as TM
+        try:
+            if a.orden == "tomas":
+                for x in TM.comparar(a.tomas, a.bpm, a.compas)["tomas"]:
+                    print(f"{x['puntos']:>4}  {x['toma']}: {'; '.join(x['razones'])}")
+                return
+            r = TM.cortar(a.toma, a.carpeta, a.nombre, a.capas, not a.escribir)
+        except (TM.ErrorAudio, OSError) as e:
+            p.error(str(e))
+        for g in r["golpes"]:
+            print(f"  {g['en_s']:7.2f} s  {g['pico_db']:6.1f} dB  {g['tono_hz']:6.1f} Hz  {g['largo_ms']:5d} ms  "
+                  + (g.get("archivo") or f"fuera: {g['descartado']}") + (f"  ({g['aviso']})" if g.get("aviso") else ""))
+        print(("escrito en " if r["escrito"] else "plan, sin escribir: ") + r["carpeta"])
         return
     if a.orden in ("entradas", "grabar"):
         from . import grabacion as GR

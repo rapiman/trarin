@@ -5,7 +5,7 @@ camino; lo demás está pendiente. Las fases van en orden: cada una se apoya en 
 
 ## Fase 1 — Servidor MCP completo ✅
 
-- ✅ 58 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
+- ✅ 60 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
   de audio, comparar versiones, también por canción, uniones entre canciones, comparar con
   la sesión original), revisión (lint), notas y respaldos (reemplazar, deshacer), consolidar
   y grupos con su plan y plantillas con nombre, bpm y tempo propuesto, conversión de audio,

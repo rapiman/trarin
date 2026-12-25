@@ -10,6 +10,11 @@ Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.
   por entrada, a 48 kHz y 24 bits por omisión, que se mide mientras se graba (nivel,
   saturación, golpes) y termina con un consejo de ganancia. Las tomas se numeran y nunca
   se pisan; van junto al proyecto o a una carpeta general (`TRARIN_TOMAS`).
+- **De la toma al sample** (`cortar_golpes`, `trarin cortar`; `trarin/tomas.py`): un WAV por
+  golpe, agrupados por fuerza y sin cambiarles el nivel; deja fuera los que saturan o quedan
+  con la cola cortada.
+- **Comparar tomas** (`comparar_tomas`, `trarin tomas`): cuál quedó mejor y por qué (satura,
+  golpes disparejos, dónde se mueve el pulso). Pruebas en `pruebas/test_tomas.py`.
 - **Metrónomo** para grabar: compás, cuenta previa, volumen, salidas y «solo la cuenta»; el
   archivo parte en el primer tiempo y se informa cuánto se adelantan o atrasan los golpes.
 - **Referencia** para grabar encima: un WAV suena desde que parte la toma, con su volumen y
