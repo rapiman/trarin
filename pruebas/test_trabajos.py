@@ -36,7 +36,7 @@ class Trabajos(unittest.TestCase):
         try:
             for malo in ("", "x", "..", "../" + afuera.name, "..\\" + afuera.name, "20260101-000000-zzzz",
                          "20260101-000000-abcd/..", None, 7):
-                for f in (trabajos.estado, trabajos.matar):
+                for f in (trabajos.estado, trabajos.matar, trabajos.parar_grabacion):
                     with self.assertRaises(ValueError, msg=repr(malo)):
                         f(malo)
         finally:

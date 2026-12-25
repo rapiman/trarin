@@ -2,7 +2,7 @@
 falta: `trarin instalar` escribe (o actualiza) la entrada "trarin" en
 `claude_desktop_config.json` apuntando al Python que corre este comando
 (`python -m trarin mcp`), revisa las dependencias (mcp, numpy, soxr, lameenc,
-pyyaml) y dice qué falta y con qué se instala. Con `--revisar` solo revisa."""
+sounddevice, pyyaml) y dice qué falta y con qué se instala. Con `--revisar` solo revisa."""
 
 import importlib
 import json
@@ -15,6 +15,7 @@ DEPENDENCIAS = (
     ("numpy", "numpy", 'pip install "trarin[audio]"', "fichas, escuchar, bpm, golpes, nivelar"),
     ("soxr", "soxr", 'pip install "trarin[audio]"', "conversión de frecuencia y escuchar"),
     ("lameenc", "lameenc", 'pip install "trarin[mp3]"', "escuchar en MP3"),
+    ("sounddevice", "sounddevice", 'pip install "trarin[grabar]"', "grabar desde el micrófono o la interfaz"),
     ("yaml", "pyyaml", 'pip install "trarin[yaml]"', "shows descritos en YAML (opcional)"),
 )
 

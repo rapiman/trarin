@@ -137,6 +137,32 @@ def main(argv=None):
     cv.add_argument("--frecuencia", type=int, required=True)
     cv.add_argument("--bits", type=int, help="16, 24, 32 o -32 (flotante); por defecto los del original")
     cv.add_argument("--mono", action="store_true", help="un archivo mono por canal, como los usa Pro Tools")
+    en = sub.add_parser("entradas", help="interfaces de audio del computador, con sus entradas y salidas (requiere trarin[grabar])")
+    en.add_argument("--json", action="store_true")
+    gb = sub.add_parser("grabar", help="graba desde el micrófono o la interfaz, un WAV por entrada, midiendo mientras "
+                                       "graba; Ctrl+C termina la toma (requiere trarin[grabar])")
+    gb.add_argument("nombre", help="nombre de la toma; se numera sola (nombre_toma1.wav, nombre_toma2.wav…)")
+    gb.add_argument("--entradas", default="1", help="números de entrada separados por comas (por defecto 1)")
+    gb.add_argument("--nombres", help="un nombre por entrada, separados por comas")
+    gb.add_argument("--interfaz", default="", help="parte del nombre de la interfaz (por defecto la del sistema)")
+    gb.add_argument("--proyecto", default="", help="sesión o carpeta del proyecto: las tomas van a trarin/tomas junto a ella")
+    gb.add_argument("--carpeta", default="", help="otra carpeta (por defecto TRARIN_TOMAS o ~/.trarin/tomas)")
+    gb.add_argument("--frecuencia", type=int, default=48000)
+    gb.add_argument("--bits", type=int, default=24, choices=[16, 24, 32])
+    gb.add_argument("--segundos", type=float, default=600.0, help="duración máxima (por defecto 600)")
+    gb.add_argument("--espera", type=float, default=3.0, help="segundos antes de partir (por defecto 3)")
+    gb.add_argument("--bpm", type=float, default=0.0, help="con metrónomo a este tempo")
+    gb.add_argument("--compas", default="4/4")
+    gb.add_argument("--cuenta", type=int, default=1, help="compases de cuenta previa (por defecto 1)")
+    gb.add_argument("--solo-cuenta", action="store_true", help="el metrónomo calla al empezar a grabar")
+    gb.add_argument("--volumen", type=float, default=-18.0, help="volumen del metrónomo en dB (por defecto -18)")
+    gb.add_argument("--salidas", default="1,2", help="salidas del metrónomo y la referencia (por defecto 1,2)")
+    gb.add_argument("--interfaz-salida", default="", help="interfaz del metrónomo y la referencia (por defecto la misma)")
+    gb.add_argument("--ajuste-ms", type=float, help="se suma a la latencia informada; positivo si las tomas quedan "
+                                                    "atrasadas (por defecto TRARIN_AJUSTE_MS o 0)")
+    gb.add_argument("--referencia", help="WAV que suena mientras se graba (una base, otra toma)")
+    gb.add_argument("--referencia-volumen", type=float, default=-6.0, help="volumen de la referencia en dB (por defecto -6)")
+    gb.add_argument("--referencia-desde", type=float, default=0.0, help="segundo desde el que suena la referencia")
     cs = sub.add_parser("convertir", help="pasa un proyecto de FL Studio (.flp) a una sesión nueva de Pro Tools "
                                           "(.ptx), sin los plugins")
     cs.add_argument("origen", help="proyecto .flp")
@@ -610,6 +636,39 @@ def main(argv=None):
         for x in informe["pistas"]:
             print(f"  {x['tipo']:<12} {x['nombre']}: {x['clips']} clips")
         for x in informe["avisos"]:
+            print(f"  aviso: {x}")
+        return
+    if a.orden in ("entradas", "grabar"):
+        from . import grabacion as GR
+        try:
+            if a.orden == "entradas" and a.json:
+                print(json.dumps(GR.interfaces(), ensure_ascii=False))
+                return
+            if a.orden == "entradas":
+                for lista, filas in GR.interfaces().items():
+                    print(f"{lista}:")
+                    for x in filas:
+                        print(f"  {x['nombre']} [{x['sistema']}]: {x['canales']} canales, {x['frecuencia']} Hz"
+                              + (" (la del sistema)" if x["del_sistema"] else ""))
+                return
+            import signal
+            entradas = [int(x) for x in a.entradas.split(",")]
+            nombres = [x.strip() for x in a.nombres.split(",")] if a.nombres else None
+            met = {"bpm": a.bpm, "compas": a.compas, "cuenta": a.cuenta, "solo_cuenta": a.solo_cuenta,
+                   "volumen_db": a.volumen} if a.bpm > 0 else None
+            ref = {"archivo": a.referencia, "volumen_db": a.referencia_volumen,
+                   "desde_s": a.referencia_desde} if a.referencia else None
+            fin = []
+            signal.signal(signal.SIGINT, lambda *_: fin.append(1))      # Ctrl+C cierra la toma, no la pierde
+            r = GR.grabar(GR.rutas_toma(GR.carpeta_tomas(a.carpeta, a.proyecto), a.nombre, entradas, nombres), entradas,
+                          nombres, a.interfaz, a.frecuencia, a.bits, a.segundos, a.espera, met, lambda: bool(fin),
+                          referencia=ref, salidas=[int(x) for x in a.salidas.split(",")], interfaz_salida=a.interfaz_salida,
+                          ajuste_ms=a.ajuste_ms)
+        except (GR.ErrorAudio, ValueError, OSError) as e:
+            p.error(str(e))
+        for x in r["pistas"]:
+            print(f"escrito {x['archivo']}: {x['segundos']} s, pico {x['pico_db']} dB, {x['golpes']} golpes; {x['consejo']}")
+        for x in r["avisos"]:
             print(f"  aviso: {x}")
         return
     if a.orden in ("bpm", "convertir-audio"):

@@ -100,8 +100,21 @@ def _t_pizarrita(a, registro):
                               a.get("mezcla", True), a.get("pistas"), a.get("subtitulos_compases", False), registro)
 
 
+def _t_grabar(a, registro):
+    from . import grabacion
+    return grabacion.grabar(a["rutas"], a["entradas"], a.get("nombres"), a.get("interfaz") or "", a["frecuencia"],
+                            a["bits"], a["maximo_s"], a["espera_s"], a.get("metronomo"),
+                            parar=lambda: _EN_CURSO is not None and (_EN_CURSO / "parar").exists(), registro=registro,
+                            referencia=a.get("referencia"), salidas=a.get("salidas"),
+                            interfaz_salida=a.get("interfaz_salida") or "",
+                            ajuste_ms=a.get("ajuste_ms"))
+
+
+_EN_CURSO = None        # en el proceso de un trabajo, su carpeta
+
 TAREAS = {"armar_show": _t_armar_show, "escuchar": _t_escuchar, "consolidar": _t_consolidar, "pizarrita": _t_pizarrita,
-          "convertir_audio": _t_convertir_audio, "bpm": _t_bpm, "fichas": _t_fichas}
+          "convertir_audio": _t_convertir_audio, "bpm": _t_bpm, "fichas": _t_fichas,
+          "grabar": _t_grabar}
 
 
 def _d_verificar(argumentos, resultado):
@@ -152,7 +165,8 @@ def lanzar(tarea, argumentos, despues=None):
 
 def correr(carpeta):
     """Lo que corre en el proceso del trabajo (python -m trarin _trabajo <carpeta>)."""
-    c = Path(carpeta)
+    global _EN_CURSO
+    c = _EN_CURSO = Path(carpeta)
     pedido = json.loads((c / "pedido.json").read_text(encoding="utf-8"))
 
     def registro(*partes):
@@ -286,6 +300,18 @@ def matar(ident):
             pass
     (c / "error.txt").write_text("matado a pedido", encoding="utf-8")
     return {"id": ident, "matado": True}
+
+
+def parar_grabacion(ident):
+    """Pide a una grabación que termine bien (cierra los archivos y entrega su
+    medición) y espera su resultado. A diferencia de matar, no corta el proceso."""
+    c = _carpeta(ident)
+    e = estado(ident, max_lineas=0)
+    if e["tarea"] != "grabar":
+        raise ValueError(f"el trabajo {ident} no es una grabación")
+    if e["estado"] == "corriendo":
+        (c / "parar").write_text("", encoding="utf-8")
+    return esperar(ident, 20)
 
 
 def listar(cuantos=20):

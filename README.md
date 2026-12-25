@@ -65,6 +65,7 @@ cd trarin
 pip install -e .              # leer y escribir sesiones
 pip install -e ".[audio]"     # numpy y soxr: fichas, escuchar, bpm, golpes, nivelar, conversión de frecuencia
 pip install -e ".[mp3]"       # lameenc: escuchar en MP3
+pip install -e ".[grabar]"    # sounddevice: grabar desde el micrófono o la interfaz
 pip install -e ".[mcp]"       # servidor MCP
 pip install -e ".[yaml]"      # shows descritos en YAML
 pip install -e ".[todo]"      # todo lo anterior
@@ -84,6 +85,8 @@ trarin grupos show.ptx grupos.json -o show_grupos.ptx    # grupos de pistas por 
 trarin consolidar show.ptx reglas.json -o show_v2.ptx    # junta pistas del mismo instrumento (--plan: solo muestra)
 trarin bpm bombo.wav                                     # tempo de un audio
 trarin convertir-audio voz.wav voz48 --frecuencia 48000 --mono   # voz48.L.wav y voz48.R.wav
+trarin entradas                                          # interfaces de audio del computador
+trarin grabar bombo --interfaz MOTU --entradas 1 --bpm 90   # graba y mide, con metrónomo (Ctrl+C termina)
 trarin convertir tema.flp tema.ptx                       # de FL Studio a una sesión nueva de Pro Tools
 trarin repartir tema.flp -o tema_separado.flp            # cada canal en su insert, para exportar un audio por canal
 ```
@@ -145,7 +148,7 @@ Python con que se corrió. A mano, dentro de `mcpServers`:
 
 Cualquier otro cliente MCP sirve igual: el servidor es `trarin mcp`, por stdio.
 
-Herramientas (55), pensadas para que la IA sepa lo necesario sin leer la sesión
+Herramientas (58), pensadas para que la IA sepa lo necesario sin leer la sesión
 entera:
 
 | Grupo | Herramientas |
@@ -157,11 +160,20 @@ entera:
 | De un programa a otro | `convertir_sesion` (FL Studio → Pro Tools), `repartir_inserts` (un insert por canal en una copia del `.flp`, para exportar un audio por canal) |
 | Una sola sesión con respaldos | `reemplazar_sesion`, `respaldos_sesion`, `deshacer` |
 | Sonido | `fichas_calcular`, `ficha`, `ficha_midi`, `parecidos`, `buscar_sonidos`, `mapa_cancion`, `que_suena`, `revisar_niveles`, `onda`, `escuchar`, `exportar_pizarrita`, `medir_bpm`, `convertir_audio` |
+| Grabar | `entradas_audio`, `grabar`, `grabar_parar` |
 | Trabajos | `trabajo_esperar`, `trabajo_estado`, `trabajo_matar`, `trabajos_recientes` |
 
 - Lo que tarda (armar, consolidar, fichas, escuchar, bpm, convertir audio) corre
   como **trabajo** en un proceso aparte: la herramienta devuelve un id y
   `trabajo_esperar` entrega el avance hasta 40 s por llamada.
+- **Grabar**: `grabar` abre el micrófono o la interfaz y escribe un WAV por entrada; cada
+  segundo informa nivel, saturación y golpes, y al terminar da un consejo de ganancia.
+  Con metrónomo opcional (cuenta previa, volumen, salida propia, o solo la cuenta): el
+  archivo parte en el primer tiempo, con la latencia que informa el sistema, así que esa
+  partida es aproximada. También puede sonar un WAV de referencia (una base, otra toma)
+  mientras se graba, alineado con la toma. En Windows usa ASIO si
+  la interfaz que se nombra lo tiene (la partida cae siempre igual) y si no WASAPI, a la
+  frecuencia que tenga la interfaz. Lo que falte se corrige con `ajuste_ms`.
 - **Fichas de sonido**: se calculan una vez por sesión, a pedido, y quedan en
   `trarin/fichas/` junto a ella. Por pista, canción o archivo: dónde suena de
   verdad, silencios, pico, RMS, LUFS (BS.1770), saturación, clics, cortes, mono o
@@ -185,6 +197,8 @@ entera:
   vuelve atrás y tampoco borra nada.
 - Junto a cada sesión se crea una carpeta `trarin/` (notas, fichas, escuchas,
   ondas, hoja del show).
+- Las tomas de `grabar` van a `trarin/tomas` junto al proyecto, si se indica uno; si no, a
+  `~/.trarin/tomas`. Cada toma es un archivo nuevo.
 - En la carpeta del usuario: `~/.trarin/cache` (modelos ya leídos),
   `~/.trarin/plantillas` y los trabajos (`%LOCALAPPDATA%\trarin\trabajos` en
   Windows, `~/.trarin/trabajos` en los demás).
@@ -200,8 +214,8 @@ entera:
   sesión de trabajo o detienen un trabajo (`reemplazar_sesion`, `deshacer`,
   `trabajo_matar`), como destructivas.
 
-Variables de entorno: `TRARIN_TRABAJOS`, `TRARIN_CACHE` y `TRARIN_PLANTILLAS`
-cambian esas carpetas; `TRARIN_SIN_CACHE=1` apaga la caché. La caché se guarda
+Variables de entorno: `TRARIN_TRABAJOS`, `TRARIN_CACHE`, `TRARIN_PLANTILLAS` y `TRARIN_TOMAS`
+cambian esas carpetas; `TRARIN_AJUSTE_MS` corrige la partida de las tomas; `TRARIN_SIN_CACHE=1` apaga la caché. La caché se guarda
 con `pickle`, pero al leerla solo se aceptan datos: un archivo que intente
 cargar código se descarta sin ejecutarlo.
 

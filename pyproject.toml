@@ -28,7 +28,8 @@ yaml = ["pyyaml>=6"]
 mcp = ["mcp"]
 audio = ["numpy", "soxr"]
 mp3 = ["lameenc"]
-todo = ["pyyaml>=6", "mcp", "numpy", "soxr", "lameenc"]
+grabar = ["numpy", "sounddevice"]
+todo = ["pyyaml>=6", "mcp", "numpy", "soxr", "lameenc", "sounddevice"]
 
 [project.scripts]
 trarin = "trarin.__main__:main"

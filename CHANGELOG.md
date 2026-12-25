@@ -3,6 +3,23 @@
 Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.1.0
 (todavía sin versiones publicadas).
 
+## 2026-12-25
+
+- **Grabar desde el micrófono o la interfaz** (`trarin/grabacion.py`; herramientas
+  `entradas_audio`, `grabar` y `grabar_parar`; `trarin entradas` y `trarin grabar`): un WAV
+  por entrada, a 48 kHz y 24 bits por omisión, que se mide mientras se graba (nivel,
+  saturación, golpes) y termina con un consejo de ganancia. Las tomas se numeran y nunca
+  se pisan; van junto al proyecto o a una carpeta general (`TRARIN_TOMAS`).
+- **Metrónomo** para grabar: compás, cuenta previa, volumen, salidas y «solo la cuenta»; el
+  archivo parte en el primer tiempo y se informa cuánto se adelantan o atrasan los golpes.
+- **Referencia** para grabar encima: un WAV suena desde que parte la toma, con su volumen y
+  desde el segundo que se pida.
+- **ASIO en Windows** para grabar: medido con una interfaz MOTU, el atraso entre lo que suena
+  y lo que entra fue idéntico en cuatro tomas (60,29 ms); por WASAPI varió entre 106 y 121 ms.
+  `ajuste_ms` (o `TRARIN_AJUSTE_MS`) corrige lo que el sistema no informa.
+- Dependencia opcional nueva: `sounddevice` (`trarin[grabar]`). Pruebas en
+  `pruebas/test_grabacion.py`, con una interfaz simulada.
+
 ## 2026-12-21
 
 - **De FL Studio a Pro Tools** (`trarin convertir tema.flp tema.ptx`, herramienta

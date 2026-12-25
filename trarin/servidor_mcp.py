@@ -68,6 +68,13 @@ Reglas:
     onda asimétrica (pifilka, antara, trompeta, clarinete). Si la persona habla de eso,
     decir que la ficha aún no lo mide, ofrecer lo más cercano (ruidoso, golpes regulares
     rápidos, nota más presente, bandas) y sugerir escucharlo; no inventar el dato.
+- Grabar desde un micrófono o la interfaz: `entradas_audio` muestra lo que hay y `grabar`
+  parte una toma (trabajo). Abre el micrófono de la persona: solo cuando ella lo pide, y
+  avisándole justo antes. Mientras graba, `trabajo_esperar` con pocos segundos trae el nivel,
+  la saturación y los golpes de cada segundo, para comentarlos; `grabar_parar` termina la
+  toma y entrega la medición y un consejo de ganancia (`trabajo_matar` corta sin medir).
+  Partir por una toma corta de nivel. Metrónomo o referencia: pedirle audífonos, para que no se cuele en
+  el micrófono, o usar solo_cuenta. Las tomas de un proyecto van con 'proyecto'.
 """
 
 
@@ -148,6 +155,7 @@ SOLO_LEEN = {
     "comparar_con_original", "uniones", "revisar", "revisar_midi", "paneo_live", "notas", "compatibilidad",
     "planear_show", "plan_consolidar", "plan_grupos", "respaldos_sesion", "ficha_midi",
     "buscar_sonidos", "revisar_niveles", "trabajo_esperar", "trabajo_estado", "trabajos_recientes",
+    "entradas_audio",
 }       # «parecidos» y «ficha» no: con un WAV suelto calculan y guardan su ficha
 MUEVEN_O_DETIENEN = {"reemplazar_sesion", "deshacer", "trabajo_matar"}
 
@@ -1060,6 +1068,85 @@ def crear():
             return repartir(_existe(origen), str(p))
         except ErrorConversion as e:
             raise ValueError(str(e)) from e
+
+    # ------------------------------------------------------------ grabar
+
+    @herramienta
+    def entradas_audio() -> dict:
+        """Las interfaces de audio del computador: entradas (micrófonos) y salidas,
+        con sus canales, su frecuencia y cuál usa el sistema. No graba ni abre nada."""
+        # en otro proceso: la lista de sounddevice queda fija al cargarlo, y así ve lo recién conectado
+        import os
+        import subprocess
+        import sys
+        r = subprocess.run([sys.executable, "-m", "trarin", "entradas", "--json"], capture_output=True, text=True,
+                           encoding="utf-8", timeout=40, stdin=subprocess.DEVNULL,
+                           cwd=str(Path(__file__).resolve().parent.parent), env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode:
+            raise ValueError((r.stderr.strip().splitlines() or ["no se pudo consultar el audio"])[-1])
+        return json.loads(r.stdout)
+
+    @herramienta
+    def grabar(nombre: str, entradas: list[int] | None = None, nombres: list[str] | None = None, interfaz: str = "",
+               proyecto: str = "", carpeta: str = "", frecuencia: int = 48000, bits: int = 24, maximo_s: float = 600,
+               espera_s: float = 3, bpm: float = 0, compas: str = "4/4", cuenta: int = 1, solo_cuenta: bool = False,
+               volumen_db: float = -18, referencia: str = "", referencia_db: float = -6, referencia_desde_s: float = 0,
+               salidas: list[int] | None = None, interfaz_salida: str = "",
+               ajuste_ms: float | None = None) -> dict:
+        """Graba desde el micrófono o la interfaz, un WAV mono por entrada, y mide
+        mientras graba: nivel, saturación y golpes, una línea por segundo. Solo
+        cuando la persona lo pide. Corre como trabajo: seguirlo con
+        trabajo_esperar y terminar con grabar_parar (o solo, al llegar a
+        maximo_s). Nunca pisa una toma: numera nombre_toma1, nombre_toma2…
+        entradas: números desde 1 (por omisión [1]); nombres: uno por entrada
+        («cuero», «sala»). interfaz: parte del nombre, p. ej. "MOTU" (por omisión
+        la del sistema; ver entradas_audio). proyecto: sesión o carpeta del
+        proyecto; las tomas van a trarin/tomas junto a ella. carpeta: otra
+        carpeta. Sin ninguna, van a la general (TRARIN_TOMAS o ~/.trarin/tomas).
+        espera_s: segundos de aviso antes de partir. bits: 16, 24 o 32.
+        Metrónomo, con bpm mayor que 0: compas ("4/4", "3/4", "6/8": el bpm cuenta
+        los tiempos que dice el compás), cuenta (compases de cuenta previa),
+        solo_cuenta (calla al empezar a grabar) y volumen_db.
+        referencia: un WAV que suena mientras se graba (una base, otra toma, una
+        mezcla de `escuchar`), con referencia_db y desde referencia_desde_s;
+        parte junto con la toma, después de la cuenta si hay bpm. No se graba en
+        el archivo, salvo lo que se cuele por el micrófono: mejor con audífonos.
+        salidas (canales, por omisión 1 y 2) e interfaz_salida (por omisión la
+        misma): por dónde suenan metrónomo y referencia. La toma parte en el
+        primer tiempo o al inicio de la referencia, según la latencia que informa
+        el sistema más ajuste_ms (positivo si las tomas quedan atrasadas; por
+        omisión TRARIN_AJUSTE_MS). En Windows, nombrar la interfaz para que use
+        ASIO: sin él la partida varía unos 15 ms de una toma a otra."""
+        from . import audio, grabacion, trabajos
+        ent = entradas or [1]
+        if proyecto and not carpeta:
+            _existe(proyecto)
+        destino = _dentro(grabacion.carpeta_tomas(carpeta, proyecto))
+        rutas = [str(r) for r in grabacion.rutas_toma(destino, nombre, ent, nombres)]
+        met = None
+        if bpm > 0:
+            grabacion.Metronomo(frecuencia, bpm, compas)        # un compás o bpm malo falla aquí, no en el trabajo
+            met = {"bpm": bpm, "compas": compas, "cuenta": cuenta, "solo_cuenta": solo_cuenta,
+                   "volumen_db": volumen_db}
+        ref = None
+        if referencia:
+            ref = {"archivo": _existe(referencia), "volumen_db": referencia_db, "desde_s": referencia_desde_s}
+            audio.info(ref["archivo"])                          # un archivo que no es WAV falla aquí
+        return {"trabajo": trabajos.lanzar("grabar", {"rutas": rutas, "entradas": ent, "nombres": nombres,
+                                                      "interfaz": interfaz, "frecuencia": frecuencia, "bits": bits,
+                                                      "maximo_s": maximo_s, "espera_s": espera_s, "metronomo": met,
+                                                      "referencia": ref, "salidas": salidas,
+                                                      "interfaz_salida": interfaz_salida, "ajuste_ms": ajuste_ms}),
+                "archivos": rutas}
+
+    @herramienta
+    def grabar_parar(id: str) -> dict:
+        """Termina una grabación en curso: cierra los archivos y devuelve por
+        entrada el pico, la saturación (y en qué segundos), los golpes con su
+        nivel, cómo cayeron contra el metrónomo y un consejo de ganancia."""
+        from . import trabajos
+        return trabajos.parar_grabacion(id)
 
     # ------------------------------------------------------------ trabajos
 
