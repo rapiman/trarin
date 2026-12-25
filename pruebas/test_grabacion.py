@@ -179,7 +179,7 @@ class Grabacion(unittest.TestCase):
             rutas = G.rutas_toma(self.tmp, "sobre_base", [1])
             mesa = Interfaz(eco=960)
             r = G.grabar(rutas, [1], maximo_s=3, espera_s=0, registro=lambda *_: None, sd=mesa, metronomo=met,
-                         referencia={"archivo": str(wav), "volumen_db": -6, "desde_s": 0.5})
+                         referencia=[{"archivo": str(wav), "db": -6, "desde_s": 0.5}])
             json.dumps(r)
             x, _ = audio.leer(rutas[0])
             igual = base[FS // 2:, 0] * 10 ** (-6 / 20)
@@ -194,7 +194,7 @@ class Grabacion(unittest.TestCase):
         nota.write_text("no es audio")
         for mala in ({"archivo": str(nota)}, {"archivo": str(wav), "desde_s": 9}):
             with self.assertRaises(audio.ErrorAudio):
-                G.grabar([self.tmp / "e.wav"], [1], espera_s=0, registro=lambda *_: None, sd=Interfaz(), referencia=mala)
+                G.grabar([self.tmp / "e.wav"], [1], espera_s=0, registro=lambda *_: None, sd=Interfaz(), referencia=[mala])
 
     def test_ajuste(self):
         """Una latencia que el sistema no informa se corrige con el ajuste."""
@@ -206,7 +206,7 @@ class Grabacion(unittest.TestCase):
         audio.escribir(wav, g, FS)
         rutas = G.rutas_toma(self.tmp, "a", [1])
         G.grabar(rutas, [1], maximo_s=1, espera_s=0, registro=lambda *_: None, sd=Interfaz(eco=960, informa=480),
-                 referencia={"archivo": str(wav), "volumen_db": 0}, ajuste_ms=10)
+                 referencia=[{"archivo": str(wav)}], ajuste_ms=10)
         self.assertLess(np.abs(audio.leer(rutas[0])[0][:, 0] - g).max(), 1e-5)
 
     def test_asio_solo_si_la_interfaz_lo_tiene(self):

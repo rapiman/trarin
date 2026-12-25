@@ -10,6 +10,15 @@ Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.
   por entrada, a 48 kHz y 24 bits por omisión, que se mide mientras se graba (nivel,
   saturación, golpes) y termina con un consejo de ganancia. Las tomas se numeran y nunca
   se pisan; van junto al proyecto o a una carpeta general (`TRARIN_TOMAS`).
+- **De las tomas a Pro Tools** (`tomas_a_sesion`, `trarin sesion`; `trarin/sesion_tomas.py`):
+  una sesión nueva con una pista por toma, alineadas, con nombre, volumen, paneo y mute.
+  Parte de una plantilla nueva con un archivo de audio (`plantillas/pistas_audio_48k.ptx`).
+  Una sesión de prueba abrió en Pro Tools 12.5 sin avisos.
+- **Tempo desde lo tocado** (`seguir_pulso`, `trarin/pulso.py`): sigue el pulso golpe a golpe y
+  la sesión queda con un cambio de tempo por compás, para que la grilla siga a la toma. Se
+  puede guiar con un bpm aproximado y con el lugar del primer tiempo.
+- **Loop** (`hacer_loop`, `trarin loop`): repite unos compases de una o más tomas para grabar
+  encima.
 - **De la toma al sample** (`cortar_golpes`, `trarin cortar`; `trarin/tomas.py`): un WAV por
   golpe, agrupados por fuerza y sin cambiarles el nivel; deja fuera los que saturan o quedan
   con la cola cortada.
@@ -19,6 +28,9 @@ Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.
   archivo parte en el primer tiempo y se informa cuánto se adelantan o atrasan los golpes.
 - **Referencia** para grabar encima: un WAV suena desde que parte la toma, con su volumen y
   desde el segundo que se pida.
+- **Grabar por capas** (`capas` en `grabar`; `mezclar_capas`, `trarin mezclar`): suenan varias
+  tomas a la vez, cada una con su volumen y paneo o callada; la mezcla deja una receta `.json`
+  que sirve para remezclar o grabar otra capa encima.
 - **ASIO en Windows** para grabar: medido con una interfaz MOTU, el atraso entre lo que suena
   y lo que entra fue idéntico en cuatro tomas (60,29 ms); por WASAPI varió entre 106 y 121 ms.
   `ajuste_ms` (o `TRARIN_AJUSTE_MS`) corrige lo que el sistema no informa.

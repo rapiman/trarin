@@ -78,6 +78,10 @@ Reglas:
 - Con las tomas listas: `cortar_golpes` las parte en golpes sueltos por fuerza (primero el plan,
   y mostrarlo) y `comparar_tomas` dice cuál quedó mejor en lo técnico y por qué; la decisión
   final es de la persona, escuchando.
+- «Repite los compases 5 a 8 y graba encima»: `hacer_loop` y después `grabar` con ese loop en
+  'capas' y su bpm. «Pásalo a Pro Tools»: `tomas_a_sesion`, con bpm si se grabó con metrónomo,
+  o con tempo_de si se tocó libre (primero `seguir_pulso`, y contarle a la persona el pulso y
+  el primer tiempo hallados: puede ser el doble, la mitad u otro «uno»).
 """
 
 
@@ -146,6 +150,20 @@ def _reglas(reglas):
     return _rutas_dentro(reglas)
 
 
+def _capas(capas):
+    """Las capas revisadas; conserva el 'nombre' de cada una, si lo trae."""
+    from .grabacion import leer_capas
+    nombres = [c.get("nombre") if isinstance(c, dict) else None for c in capas] if isinstance(capas, list) else []
+    if isinstance(capas, list):
+        capas = [{k: v for k, v in c.items() if k != "nombre"} if isinstance(c, dict) else c for c in capas]
+    out = leer_capas(_existe(capas) if isinstance(capas, str) else capas)
+    for k, c in enumerate(out):
+        c["archivo"] = _existe(c["archivo"])
+        if k < len(nombres) and nombres[k]:
+            c["nombre"] = nombres[k]
+    return out
+
+
 def _sin_internos(plan):
     return {k: v for k, v in plan.items() if not k.startswith("_")}
 
@@ -158,7 +176,7 @@ SOLO_LEEN = {
     "comparar_con_original", "uniones", "revisar", "revisar_midi", "paneo_live", "notas", "compatibilidad",
     "planear_show", "plan_consolidar", "plan_grupos", "respaldos_sesion", "ficha_midi",
     "buscar_sonidos", "revisar_niveles", "trabajo_esperar", "trabajo_estado", "trabajos_recientes",
-    "entradas_audio", "comparar_tomas",
+    "entradas_audio", "comparar_tomas", "seguir_pulso",
 }       # «parecidos» y «ficha» no: con un WAV suelto calculan y guardan su ficha
 MUEVEN_O_DETIENEN = {"reemplazar_sesion", "deshacer", "trabajo_matar"}
 
@@ -1095,6 +1113,7 @@ def crear():
                proyecto: str = "", carpeta: str = "", frecuencia: int = 48000, bits: int = 24, maximo_s: float = 600,
                espera_s: float = 3, bpm: float = 0, compas: str = "4/4", cuenta: int = 1, solo_cuenta: bool = False,
                volumen_db: float = -18, referencia: str = "", referencia_db: float = -6, referencia_desde_s: float = 0,
+               capas: list[dict] | str = "",
                salidas: list[int] | None = None, interfaz_salida: str = "",
                ajuste_ms: float | None = None) -> dict:
         """Graba desde el micrófono o la interfaz, un WAV mono por entrada, y mide
@@ -1115,6 +1134,10 @@ def crear():
         mezcla de `escuchar`), con referencia_db y desde referencia_desde_s;
         parte junto con la toma, después de la cuenta si hay bpm. No se graba en
         el archivo, salvo lo que se cuele por el micrófono: mejor con audífonos.
+        capas: para grabar encima de varias tomas ya hechas (en vez de
+        'referencia'); una lista de {"archivo", "db": 0, "paneo": 0 (-100 izquierda
+        a 100 derecha), "callada": false, "desde_s": 0} o la receta .json de
+        mezclar_capas. La toma nueva queda alineada con ellas y pasa a ser otra capa.
         salidas (canales, por omisión 1 y 2) e interfaz_salida (por omisión la
         misma): por dónde suenan metrónomo y referencia. La toma parte en el
         primer tiempo o al inicio de la referencia, según la latencia que informa
@@ -1133,9 +1156,14 @@ def crear():
             met = {"bpm": bpm, "compas": compas, "cuenta": cuenta, "solo_cuenta": solo_cuenta,
                    "volumen_db": volumen_db}
         ref = None
+        if referencia and capas:
+            raise ValueError("indicar 'referencia' o 'capas', no ambas")
         if referencia:
-            ref = {"archivo": _existe(referencia), "volumen_db": referencia_db, "desde_s": referencia_desde_s}
-            audio.info(ref["archivo"])                          # un archivo que no es WAV falla aquí
+            ref = [{"archivo": referencia, "db": referencia_db, "desde_s": referencia_desde_s}]
+        elif capas:
+            ref = [{k: v for k, v in c.items() if k != "nombre"} for c in _capas(capas)]
+        for c in ref or []:
+            audio.info(_existe(c["archivo"]))                   # un archivo que no es WAV falla aquí
         return {"trabajo": trabajos.lanzar("grabar", {"rutas": rutas, "entradas": ent, "nombres": nombres,
                                                       "interfaz": interfaz, "frecuencia": frecuencia, "bits": bits,
                                                       "maximo_s": maximo_s, "espera_s": espera_s, "metronomo": met,
@@ -1171,6 +1199,55 @@ def crear():
         pulso. bpm: si se grabaron con metrónomo, mide contra él. Solo lee."""
         from .tomas import comparar
         return comparar([_existe(t) for t in tomas], bpm, compas)
+
+    @herramienta
+    def mezclar_capas(capas: list[dict] | str, salida: str, frecuencia: int = 48000) -> dict:
+        """Junta varias tomas en un WAV estéreo nuevo, cada una con su volumen y su
+        paneo, para escuchar cómo va. capas: lista de {"archivo", "db": 0,
+        "paneo": 0 (-100 izquierda a 100 derecha), "callada": false, "desde_s": 0},
+        o la receta .json de una mezcla anterior. Deja la receta al lado
+        (<salida>.json): sirve para remezclar y como 'capas' de grabar."""
+        from . import tomas
+        return tomas.mezclar_capas([{k: v for k, v in c.items() if k != "nombre"} for c in _capas(capas)],
+                                   str(_salida_nueva(salida)), frecuencia)
+
+    @herramienta
+    def hacer_loop(capas: list[dict] | str, salida: str, desde_compas: int, hasta_compas: int, veces: int = 8,
+                   bpm: float = 0, compas: str = "4/4") -> dict:
+        """Repite unos compases (los dos incluidos, contados desde 1) de una o más
+        tomas en un WAV nuevo, para grabar encima: pasarlo después en 'capas' de
+        grabar. bpm: el de la grabación con metrónomo; sin bpm, los compases se
+        sacan del pulso de lo tocado (aproximado). capas: como en mezclar_capas."""
+        from . import tomas
+        return tomas.hacer_loop([{k: v for k, v in c.items() if k != "nombre"} for c in _capas(capas)],
+                                str(_salida_nueva(salida)), desde_compas, hasta_compas, veces, bpm, compas)
+
+    @herramienta
+    def seguir_pulso(toma: str, bpm: float = 0, compas: str = "4/4", primer_tiempo_s: float = -1) -> dict:
+        """El pulso de una toma tocada libre, golpe a golpe: bpm, los compases con
+        su segundo y su tempo, y qué tan seguro es. Puede hallar el doble o la
+        mitad: indicar bpm (aproximado, en los tiempos del compás) para guiarlo, y
+        primer_tiempo_s, un segundo donde cae un «uno». Solo lee."""
+        from . import pulso
+        r = pulso.seguir(_existe(toma), bpm, compas, primer_tiempo_s)
+        r["pulsos"] = len(r.pop("pulsos_s"))
+        return r
+
+    @herramienta
+    def tomas_a_sesion(capas: list[dict] | str, salida: str, bpm: float = 0, compas: str = "4/4", tempo_de: str = "",
+                       primer_tiempo_s: float = -1) -> dict:
+        """Pasa tomas WAV a una sesión NUEVA de Pro Tools (.ptx, 48 kHz): una pista
+        por capa, alineadas, con su nombre, volumen, paneo y mute; el audio se copia
+        a «Audio Files» junto a ella. capas: lista de {"archivo", "nombre", "db",
+        "paneo", "callada", "desde_s"} o la receta de mezclar_capas. bpm: tempo
+        fijo, si se grabó con metrónomo. tempo_de: una toma tocada libre, para que
+        la grilla la siga con un cambio de tempo por compás (ver seguir_pulso; ahí
+        bpm y primer_tiempo_s son guías). El audio no se estira."""
+        from . import sesion_tomas
+        from .vistas import tras_escribir
+        p = _salida_nueva(salida)
+        r = sesion_tomas.escribir(_capas(capas), str(p), bpm, compas, _existe(tempo_de) if tempo_de else "", primer_tiempo_s)
+        return {**r, **tras_escribir(None, str(p), "armada desde tomas")}
 
     # ------------------------------------------------------------ trabajos
 

@@ -83,6 +83,99 @@ class Tomas(unittest.TestCase):
         self.assertEqual(T.capas_por_fuerza([-5]), ([0], 1))
         self.assertEqual(len(T.capas_por_fuerza([-(k % 40) for k in range(400)])[0]), 400)
 
+    def test_capas_con_volumen_y_paneo(self):
+        import numpy as np
+        from trarin import audio, grabacion as G, tomas as T
+        a = self._wav("a.wav", toma([(0.2, 0.3)], 2, ruido=0))
+        b = self._wav("b.wav", toma([(0.8, 0.3)], 3, ruido=0))
+        c = self._wav("c.wav", toma([(0.5, 0.9)], 1, ruido=0))
+        xa, xb = audio.leer(a)[0][:, 0], audio.leer(b)[0][:, 0]
+        r = T.mezclar_capas([{"archivo": str(a), "db": -6, "paneo": -100}, {"archivo": str(b), "paneo": 50},
+                             {"archivo": str(c), "callada": True}], self.tmp / "m.wav")
+        json.dumps(r)
+        m, i = audio.leer(self.tmp / "m.wav")
+        self.assertEqual(m.shape, (3 * FS, 2))
+        g = 10 ** (-6 / 20)
+        self.assertLess(np.abs(m[:len(xa), 0] - (xa * g + xb[:len(xa)] * 0.5)).max(), 1e-6)
+        self.assertLess(np.abs(m[:, 1] - xb).max(), 1e-6)
+        # la receta devuelve lo mismo, aunque la carpeta se mueva
+        otra = self.tmp.with_name(self.tmp.name + "_movida")
+        shutil.copytree(self.tmp, otra)
+        try:
+            T.mezclar_capas(str(otra / "m.json"), otra / "m2.wav")
+            self.assertEqual((otra / "m2.wav").read_bytes(), (self.tmp / "m.wav").read_bytes())
+        finally:
+            shutil.rmtree(otra, ignore_errors=True)
+        fuerte = T.mezclar_capas([{"archivo": str(c)}, {"archivo": str(c)}], self.tmp / "f.wav")
+        self.assertTrue(fuerte["avisos"])
+        self.assertLess(np.abs(audio.leer(self.tmp / "f.wav")[0]).max(), 0.9)
+        for mala in ([], [{"db": 1}], [{"archivo": str(a), "paneo": 200}], [{"archivo": str(a), "volumen": 1}],
+                     [{"archivo": str(a), "callada": True}]):
+            with self.assertRaises(G.ErrorGrabacion):
+                G.leer_capas(mala)
+        with self.assertRaises(audio.ErrorAudio):
+            T.mezclar_capas([{"archivo": str(a)}], self.tmp / "m.wav")
+
+    def test_loop(self):
+        import numpy as np
+        from trarin import audio, tomas as T
+        # 4/4 a 120: compás de 2 s; un golpe distinto por compás, el del 3 adelantado 4 ms
+        x = toma([(0.0, 0.3), (2.0, 0.4), (3.996, 0.5), (6.0, 0.6)], 8, ruido=0, largo=0.5)
+        ruta = self._wav("base.wav", x)
+        r = T.hacer_loop([{"archivo": str(ruta)}], self.tmp / "l.wav", 2, 3, 3, bpm=120)
+        json.dumps(r)
+        y, _ = audio.leer(self.tmp / "l.wav")
+        self.assertEqual(len(y), 3 * 4 * FS)
+        self.assertEqual((r["vuelta_s"], r["bpm"]), (4.0, 120))
+        for v in range(3):
+            self.assertLess(np.abs(y[v * 4 * FS + 500:v * 4 * FS + 3 * FS, 0] - x[2 * FS + 500:5 * FS]).max(), 1e-6)
+        for malo in ({"hasta_compas": 1}, {"hasta_compas": 9}, {"veces": 0}):
+            with self.assertRaises(audio.ErrorAudio):
+                T.hacer_loop([{"archivo": str(ruta)}], self.tmp / "m.wav",
+                             **{"desde_compas": 2, "hasta_compas": 3, "bpm": 120, **malo})
+
+    @staticmethod
+    def _libre():
+        """Un 3/4 que acelera de 84 a 100, con el «uno» más fuerte."""
+        t, pulsos = 0.9, []
+        while t < 40:
+            pulsos.append(t)
+            t += 60 / (84 + 16 * t / 40)
+        return pulsos, toma([(t, 0.6 if k % 3 == 0 else 0.25) for k, t in enumerate(pulsos)], 42, largo=0.4)
+
+    @unittest.skipUnless(importlib.util.find_spec("soxr"), "falta soxr")
+    def test_sesion_con_el_tempo_de_lo_tocado(self):
+        import numpy as np
+        from trarin import audio, pulso, sesion_tomas as S
+        from trarin.comun import leer_comun
+        from trarin.protools import tiempo as TT
+        from trarin.revision import revisar
+        pulsos, x = self._libre()
+        ruta = self._wav("libre.wav", x)
+        doble = self._wav("sala.wav", np.stack([x, x * 0.5], 1)[:10 * FS])
+        p = pulso.seguir(ruta, compas="3/4")
+        self.assertEqual((len(p["pulsos_s"]), p["primero"], p["en_golpe_pct"]), (len(pulsos), 0, 100))
+        self.assertLess(np.abs(np.array(p["pulsos_s"]) - pulsos).max(), 0.01)
+        r = S.escribir([{"archivo": str(ruta), "nombre": "Cuero", "db": -3, "paneo": -30},
+                        {"archivo": str(doble), "callada": True}], self.tmp / "s.ptx", compas="3/4", tempo_de=str(ruta))
+        json.dumps(r)
+        c = leer_comun(r["salida"])
+        self.assertTrue(revisar(r["salida"], c)["ok"])
+        self.assertEqual([q["nombre"] for q in c["pistas"]], ["Cuero", "sala"])
+        self.assertEqual((c["pistas"][0]["mezcla"]["volumen_db"], c["pistas"][0]["mezcla"]["paneo"]), (-3.0, -0.3))
+        self.assertTrue(c["pistas"][1]["mezcla"]["mute"])
+        self.assertEqual({q["clips"][0]["muestra"] for q in c["pistas"]}, {round(r["corrido_s"] * FS)})
+        self.assertEqual((c["compases"][0]["numerador"], c["compases"][0]["denominador"]), (3, 4))
+        m = TT.MapaTempo(c["tempo"])                            # las barras caen en los «unos»
+        barras = np.array([m.segundos(k * 3 * TT.TICKS_NEGRA) for k in range(40)]) - r["corrido_s"]
+        for uno in pulsos[:-3:3]:
+            self.assertLess(np.abs(barras - uno).min(), 0.012)
+        self.assertEqual([q.name for q in self.tmp.glob(".*")], [])       # sin temporales
+        fijo = S.escribir([{"archivo": str(ruta)}], self.tmp / "f.ptx", bpm=140, compas="6/8")
+        self.assertEqual(fijo["tempo"], 70.0)                   # 140 corcheas son 70 negras
+        with self.assertRaises(audio.ErrorAudio):
+            S.escribir([{"archivo": str(ruta)}], self.tmp / "f.ptx", bpm=100)
+
     def test_sin_golpes(self):
         from trarin import audio, tomas as T
         with self.assertRaises(audio.ErrorAudio):

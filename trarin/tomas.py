@@ -1,5 +1,6 @@
 """Qué hacer con las tomas grabadas: cortarlas en golpes sueltos, ordenados por
-fuerza (para un sampler), y comparar varias tomas de lo mismo para elegir.
+fuerza (para un sampler), comparar varias tomas de lo mismo para elegir y juntar
+capas en una mezcla.
 
 Los golpes se cortan sin cambiarles el nivel. Requiere numpy (y soxr para el
 pulso): pip install "trarin[audio]"."""
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from . import audio
 from .audio import ErrorAudio, _np
-from .grabacion import SATURADA, Golpes, _contra_grilla, _db, _limpio, Metronomo
+from .grabacion import SATURADA, Golpes, _contra_grilla, _db, _limpio, Metronomo, leer_capas, sumar_capas
 
 NOMBRES_CAPAS = {1: ["golpe"], 2: ["suave", "fuerte"], 3: ["suave", "medio", "fuerte"]}
 
@@ -208,3 +209,97 @@ def comparar(rutas, bpm=0.0, compas="4/4"):
     out.sort(key=lambda r: -r["puntos"])
     return {"mejor": out[0]["toma"], "tomas": out,
             "nota": "mide lo técnico (nivel, pulso, parejo); cuál tiene mejor carácter se decide escuchando"}
+
+
+# ------------------------------------------------------------------ capas
+
+def mezclar_capas(capas, salida, frecuencia=48000):
+    """Junta las capas en un WAV estéreo nuevo de 24 bits y deja al lado su receta
+    (<salida>.json), que sirve para volver a mezclar o para grabar otra capa
+    encima. Si la suma pasa de −1 dB, baja todo por igual y lo avisa."""
+    np = _np()
+    salida = Path(salida)
+    if salida.suffix.lower() != ".wav":
+        raise ErrorAudio("la mezcla se escribe en .wav")
+    receta = salida.with_suffix(".json")
+    for r in (salida, receta):
+        if r.exists():
+            raise ErrorAudio(f"{r} ya existe: elija otro nombre")
+    capas = leer_capas(capas)
+    x = sumar_capas(capas, frecuencia)
+    pico, avisos = _db(np.abs(x).max()), []
+    if pico > -1:
+        x *= 10 ** ((-1 - pico) / 20)
+        avisos.append(f"la suma llegaba a {pico:g} dB: se bajó todo {pico + 1:.1f} dB")
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    aparte = {str(Path(c["archivo"]).resolve().parent) for c in capas} != {str(salida.resolve().parent)}
+    guardadas = [{**c, "archivo": str(Path(c["archivo"]).resolve()) if aparte else Path(c["archivo"]).name} for c in capas]
+    audio.escribir(salida, x, frecuencia, 24)
+    receta.write_text(json.dumps({"capas": guardadas}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"mezcla": str(salida), "receta": str(receta), "segundos": round(len(x) / frecuencia, 2),
+            "pico_db": min(pico, -1.0), "capas": capas, "avisos": avisos}
+
+
+# ------------------------------------------------------------------ loop
+
+def hacer_loop(capas, salida, desde_compas, hasta_compas, veces=8, bpm=0.0, compas="4/4", frecuencia=48000):
+    """Repite 'veces' los compases desde–hasta (los dos incluidos, contados desde
+    1) de la mezcla de las capas, en un WAV estéreo nuevo que parte en el primero.
+    Con bpm, los compases salen de él: para tomas grabadas con metrónomo. Sin bpm,
+    del pulso de la primera capa que suena, tocada libre."""
+    from . import pulso
+    np = _np()
+    salida = Path(salida)
+    if salida.suffix.lower() != ".wav":
+        raise ErrorAudio("el loop se escribe en .wav")
+    if salida.exists():
+        raise ErrorAudio(f"{salida} ya existe: elija otro nombre")
+    if not 1 <= desde_compas <= hasta_compas:
+        raise ErrorAudio("los compases van de 1 en adelante, y 'hasta' no puede ser menor que 'desde'")
+    if not 1 <= veces <= 500:
+        raise ErrorAudio("se puede repetir de 1 a 500 veces")
+    capas = leer_capas(capas)
+    avisos = []
+    if bpm:
+        met = Metronomo(frecuencia, bpm, compas)
+        largo_compas = met.tiempos * met.largo / frecuencia
+        a, b = (desde_compas - 1) * largo_compas, hasta_compas * largo_compas
+    else:
+        guia = next(x for x in capas if not x["callada"])
+        s = pulso.seguir(guia["archivo"], 0, compas)
+        c = s["compases"]
+        if hasta_compas > len(c):
+            raise ErrorAudio(f"{Path(guia['archivo']).name} tiene {len(c)} compases completos de {compas}")
+        ultimo = c[hasta_compas - 1]
+        fin = c[hasta_compas][0] if hasta_compas < len(c) else ultimo[0] + 60.0 * pulso._compas(compas)[0] / ultimo[1]
+        a, b = c[desde_compas - 1][0] - guia["desde_s"], fin - guia["desde_s"]
+        avisos += s["avisos"]
+        if a < 0:
+            raise ErrorAudio("ese compás queda antes del inicio de la capa ('desde_s')")
+    x = sumar_capas(capas, frecuencia)
+    if round(b * frecuencia) > len(x) + frecuencia // 20:
+        raise ErrorAudio(f"las capas duran {len(x) / frecuencia:.1f} s y el compás {hasta_compas} termina a los {b:.1f} s")
+    # la costura: 10 ms de cruce antes de cada inicio, para no cortar el ataque del primer golpe
+    cruce = round(0.01 * frecuencia)
+    largo = (b - a) * frecuencia
+    ini, n = round(a * frecuencia), round(largo)
+    x = np.concatenate([np.zeros((cruce, 2)), x, np.zeros((n, 2))])         # la muestra 0 queda en 'cruce'
+    trozo = x[ini:ini + cruce + n].copy()
+    rampa = np.linspace(0, 1, cruce)[:, None]
+    trozo[:cruce] *= rampa
+    trozo[-cruce:] *= rampa[::-1]
+    y = np.zeros((round(veces * largo) + cruce + 1, 2))
+    for k in range(veces):
+        p = round(k * largo)
+        z = min(p + len(trozo), len(y))
+        y[p:z] += trozo[:z - p]
+    y = y[cruce:cruce + round(veces * largo)]
+    pico = _db(np.abs(y).max())
+    if pico > -1:
+        y *= 10 ** ((-1 - pico) / 20)
+        avisos.append(f"la suma llegaba a {pico:g} dB: se bajó todo {pico + 1:.1f} dB")
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    audio.escribir(salida, y, frecuencia, 24)
+    compases = hasta_compas - desde_compas + 1
+    return {"loop": str(salida), "segundos": round(len(y) / frecuencia, 2), "vuelta_s": round(largo / frecuencia, 3),
+            "bpm": round(compases * pulso._compas(compas)[0] * 60 / (b - a), 2), "compas": compas, "avisos": avisos}

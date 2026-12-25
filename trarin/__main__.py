@@ -161,6 +161,7 @@ def main(argv=None):
     gb.add_argument("--ajuste-ms", type=float, help="se suma a la latencia informada; positivo si las tomas quedan "
                                                     "atrasadas (por defecto TRARIN_AJUSTE_MS o 0)")
     gb.add_argument("--referencia", help="WAV que suena mientras se graba (una base, otra toma)")
+    gb.add_argument("--capas", help="receta .json de «trarin mezclar»: suenan sus capas mientras se graba otra encima")
     gb.add_argument("--referencia-volumen", type=float, default=-6.0, help="volumen de la referencia en dB (por defecto -6)")
     gb.add_argument("--referencia-desde", type=float, default=0.0, help="segundo desde el que suena la referencia")
     ct = sub.add_parser("cortar", help="corta una toma en golpes sueltos por fuerza, para un sampler; sin --escribir solo "
@@ -170,6 +171,24 @@ def main(argv=None):
     ct.add_argument("--carpeta", default="", help="carpeta nueva (por defecto <toma>_golpes, al lado)")
     ct.add_argument("--nombre", default="", help="nombre de los archivos (por defecto el de la toma)")
     ct.add_argument("--capas", type=int, default=3, choices=[1, 2, 3], help="grupos de fuerza, a lo más (por defecto 3)")
+    mz = sub.add_parser("mezclar", help="junta varias tomas en un WAV estéreo nuevo, con volumen y paneo, y deja su receta .json")
+    mz.add_argument("capas", nargs="+", help="cada capa: archivo.wav[@dB[@paneo]] (paneo de -100 a 100), o una sola receta .json")
+    mz.add_argument("-o", "--salida", required=True, help="WAV nuevo")
+    lo = sub.add_parser("loop", help="repite unos compases de una o más tomas en un WAV nuevo, para grabar encima")
+    lo.add_argument("capas", nargs="+", help="como en «mezclar»")
+    lo.add_argument("-o", "--salida", required=True)
+    lo.add_argument("--desde", type=int, required=True, help="primer compás")
+    lo.add_argument("--hasta", type=int, required=True, help="último compás, incluido")
+    lo.add_argument("--veces", type=int, default=8)
+    lo.add_argument("--bpm", type=float, default=0.0, help="el de la grabación; sin él, se sigue el pulso de lo tocado")
+    lo.add_argument("--compas", default="4/4")
+    st = sub.add_parser("sesion", help="pasa tomas WAV a una sesión nueva de Pro Tools, una pista por toma")
+    st.add_argument("capas", nargs="+", help="como en «mezclar»")
+    st.add_argument("-o", "--salida", required=True, help="sesión .ptx nueva")
+    st.add_argument("--bpm", type=float, default=0.0, help="tempo fijo (o por dónde buscar, con --tempo-de)")
+    st.add_argument("--compas", default="4/4")
+    st.add_argument("--tempo-de", default="", help="toma tocada libre: la grilla sigue su pulso, compás a compás")
+    st.add_argument("--primer-tiempo", type=float, default=-1.0, help="un segundo donde cae el primer tiempo de un compás")
     tm = sub.add_parser("tomas", help="compara varias tomas WAV de lo mismo y dice cuál quedó mejor y por qué (solo lee)")
     tm.add_argument("tomas", nargs="+")
     tm.add_argument("--bpm", type=float, default=0.0, help="si se grabaron con metrónomo")
@@ -649,15 +668,37 @@ def main(argv=None):
         for x in informe["avisos"]:
             print(f"  aviso: {x}")
         return
-    if a.orden in ("cortar", "tomas"):
+    if a.orden in ("cortar", "tomas", "mezclar", "loop", "sesion"):
         from . import tomas as TM
         try:
+            if a.orden in ("mezclar", "loop", "sesion"):
+                capas = a.capas[0]
+                if len(a.capas) > 1 or not capas.lower().endswith(".json"):
+                    capas = [dict(zip(("archivo", "db", "paneo"), c.split("@"))) for c in a.capas]
+                if a.orden == "loop":
+                    r = TM.hacer_loop(capas, a.salida, a.desde, a.hasta, a.veces, a.bpm, a.compas)
+                    print(f"escrito {r['loop']}: {r['segundos']} s, una vuelta cada {r['vuelta_s']} s ({r['bpm']} bpm)")
+                    for x in r["avisos"]:
+                        print(f"  aviso: {x}")
+                    return
+                if a.orden == "sesion":
+                    from .sesion_tomas import escribir as a_sesion
+                    r = a_sesion(capas, a.salida, a.bpm, a.compas, a.tempo_de, a.primer_tiempo)
+                    _escrito(r["salida"], None, "armada desde tomas")
+                    for x in r["avisos"]:
+                        print(f"  aviso: {x}")
+                    return
+                r = TM.mezclar_capas(capas, a.salida)
+                print(f"escrito {r['mezcla']} ({r['segundos']} s, pico {r['pico_db']} dB) y su receta {r['receta']}")
+                for x in r["avisos"]:
+                    print(f"  aviso: {x}")
+                return
             if a.orden == "tomas":
                 for x in TM.comparar(a.tomas, a.bpm, a.compas)["tomas"]:
                     print(f"{x['puntos']:>4}  {x['toma']}: {'; '.join(x['razones'])}")
                 return
             r = TM.cortar(a.toma, a.carpeta, a.nombre, a.capas, not a.escribir)
-        except (TM.ErrorAudio, OSError) as e:
+        except (TM.ErrorAudio, ValueError, OSError) as e:
             p.error(str(e))
         for g in r["golpes"]:
             print(f"  {g['en_s']:7.2f} s  {g['pico_db']:6.1f} dB  {g['tono_hz']:6.1f} Hz  {g['largo_ms']:5d} ms  "
@@ -682,8 +723,8 @@ def main(argv=None):
             nombres = [x.strip() for x in a.nombres.split(",")] if a.nombres else None
             met = {"bpm": a.bpm, "compas": a.compas, "cuenta": a.cuenta, "solo_cuenta": a.solo_cuenta,
                    "volumen_db": a.volumen} if a.bpm > 0 else None
-            ref = {"archivo": a.referencia, "volumen_db": a.referencia_volumen,
-                   "desde_s": a.referencia_desde} if a.referencia else None
+            ref = a.capas or ([{"archivo": a.referencia, "db": a.referencia_volumen,
+                                "desde_s": a.referencia_desde}] if a.referencia else None)
             fin = []
             signal.signal(signal.SIGINT, lambda *_: fin.append(1))      # Ctrl+C cierra la toma, no la pierde
             r = GR.grabar(GR.rutas_toma(GR.carpeta_tomas(a.carpeta, a.proyecto), a.nombre, entradas, nombres), entradas,

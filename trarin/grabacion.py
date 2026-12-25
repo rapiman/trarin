@@ -12,6 +12,7 @@ referencia, donde ella empieza a sonar. Ese punto se corrige con la latencia que
 misma; por WASAPI cambia unos 15 ms de una toma a otra [medido con una interfaz
 MOTU, 2026-12], así que ahí la partida es solo aproximada."""
 
+import json
 import os
 import queue
 import re
@@ -182,19 +183,68 @@ class Metronomo:
             k += 1
 
 
-class Referencia:
-    """Un WAV que suena mientras se graba, desde un segundo dado, a la frecuencia de la toma."""
+def leer_capas(capas):
+    """Las capas como lista de {'archivo', 'db': 0, 'paneo': 0, 'desde_s': 0,
+    'callada': False}. Acepta esa lista, o la receta .json que deja una mezcla (sus
+    rutas relativas se cuentan desde la carpeta de la receta)."""
+    carpeta = None
+    if isinstance(capas, (str, Path)):
+        carpeta = Path(capas).parent
+        try:
+            capas = json.loads(Path(capas).read_text(encoding="utf-8"))["capas"]
+        except (ValueError, KeyError, TypeError) as e:
+            raise ErrorGrabacion("la receta no es un JSON con «capas»") from e
+    out = []
+    for c in capas:
+        if not isinstance(c, dict) or not c.get("archivo"):
+            raise ErrorGrabacion("cada capa lleva al menos 'archivo'")
+        sobra = set(c) - {"archivo", "db", "paneo", "desde_s", "callada"}
+        if sobra:
+            raise ErrorGrabacion(f"no se reconoce en una capa: {', '.join(sorted(sobra))}")
+        x = {"archivo": str(c["archivo"]), "db": float(c.get("db") or 0), "paneo": float(c.get("paneo") or 0),
+             "desde_s": float(c.get("desde_s") or 0), "callada": bool(c.get("callada"))}
+        if carpeta is not None and not Path(x["archivo"]).is_absolute():
+            x["archivo"] = str(carpeta / x["archivo"])
+        if not -100 <= x["paneo"] <= 100 or x["db"] > 12 or x["desde_s"] < 0:
+            raise ErrorGrabacion("capa: paneo de -100 (izquierda) a 100 (derecha), db hasta 12 y desde_s desde 0")
+        out.append(x)
+    if not any(not x["callada"] for x in out):
+        raise ErrorGrabacion("no hay ninguna capa que suene")
+    return out
 
-    def __init__(self, archivo, frecuencia, volumen_db=-6.0, desde_s=0.0, maximo_s=600.0):
-        np = _np()
-        i = audio.info(archivo)
-        desde = round(max(desde_s, 0.0) * i["frecuencia"])
+
+def sumar_capas(capas, frecuencia, maximo_s=None):
+    """La mezcla en estéreo (muestras, 2) de las capas que suenan, todas desde el
+    mismo inicio. El paneo baja el lado contrario; al centro no cambia el nivel."""
+    np = _np()
+    partes = []
+    for c in capas:
+        if c["callada"]:
+            continue
+        i = audio.info(c["archivo"])
+        desde = round(c["desde_s"] * i["frecuencia"])
         if desde >= i["muestras"]:
-            raise ErrorGrabacion(f"la referencia dura {i['muestras'] / i['frecuencia']:.1f} s; se pidió desde {desde_s:g} s")
-        x, _ = audio.leer(archivo, desde, int(maximo_s * i["frecuencia"]) + 1)
-        x = audio.remuestrear(x, i["frecuencia"], frecuencia)
-        self.x = (np.asarray(x) * 10 ** (min(volumen_db, 0.0) / 20)).astype(np.float32)
-        self.archivo, self.segundos = str(archivo), len(self.x) / frecuencia
+            raise ErrorGrabacion(f"{Path(c['archivo']).name} dura {i['muestras'] / i['frecuencia']:.1f} s; se pidió "
+                                 f"desde {c['desde_s']:g} s")
+        x, _ = audio.leer(c["archivo"], desde, None if maximo_s is None else int(maximo_s * i["frecuencia"]) + 1)
+        x = x[:, :2] if x.shape[1] > 1 else np.repeat(x, 2, axis=1)
+        x = np.asarray(audio.remuestrear(x, i["frecuencia"], frecuencia))
+        p, g = c["paneo"] / 100, 10 ** (c["db"] / 20)
+        partes.append(x * np.array([g * min(1, 1 - p), g * min(1, 1 + p)]))
+    out = np.zeros((max(len(x) for x in partes), 2))
+    for x in partes:
+        out[:len(x)] += x
+    return out
+
+
+class Referencia:
+    """Lo que suena mientras se graba: una o más capas, a la frecuencia de la toma."""
+
+    def __init__(self, capas, frecuencia, maximo_s=600.0):
+        np = _np()
+        self.capas = leer_capas(capas)
+        self.x = sumar_capas(self.capas, frecuencia, maximo_s).astype(np.float32)
+        self.segundos = len(self.x) / frecuencia
 
     def sumar(self, salida, desde, canales):
         """Suma en 'salida' (cuadros, canales) lo que toca desde la muestra 'desde'
@@ -332,8 +382,8 @@ def grabar(rutas, entradas, nombres=None, interfaz="", frecuencia=48000, bits=24
 
     metronomo: {'bpm', 'compas': '4/4', 'cuenta': compases de cuenta previa (1),
     'solo_cuenta': callar al empezar a grabar, 'volumen_db': -18}.
-    referencia: {'archivo' (WAV), 'volumen_db': -6, 'desde_s': 0}; suena desde que
-    parte la toma, después de la cuenta si la hay. salidas ([1, 2]) e
+    referencia: las capas que suenan (ver leer_capas), desde que parte la toma,
+    después de la cuenta si la hay. salidas ([1, 2]) e
     interfaz_salida (la misma de la entrada): por dónde suenan los dos.
     ajuste_ms: se suma a la latencia informada (por omisión TRARIN_AJUSTE_MS o 0);
     positivo si la toma queda atrasada."""
@@ -366,8 +416,7 @@ def grabar(rutas, entradas, nombres=None, interfaz="", frecuencia=48000, bits=24
         cuenta = met.muestras(max(int(metronomo.get("cuenta", 1)), 0))
         callar = cuenta if metronomo.get("solo_cuenta") else None
     if referencia:
-        ref = Referencia(referencia["archivo"], frecuencia, referencia.get("volumen_db", -6.0),
-                         referencia.get("desde_s", 0.0), maximo_s)
+        ref = Referencia(referencia, frecuencia, maximo_s)
     suena = bool(met or ref)
     if suena:
         i_sal, d_sal = _elegir(sd, sistema, interfaz_salida or interfaz, "output")
@@ -480,8 +529,7 @@ def grabar(rutas, entradas, nombres=None, interfaz="", frecuencia=48000, bits=24
     if met:
         out["metronomo"] = {"bpm": met.bpm, "compas": metronomo.get("compas") or "4/4"}
     if ref:
-        out["referencia"] = {"archivo": ref.archivo, "desde_s": referencia.get("desde_s", 0.0),
-                             "segundos": round(ref.segundos, 2)}
+        out["referencia"] = {"capas": ref.capas, "segundos": round(ref.segundos, 2)}
         if ref.segundos < escritas / frecuencia:
             avisos.append(f"la referencia terminó a los {ref.segundos:.1f} s y la toma siguió")
     if suena:

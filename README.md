@@ -87,6 +87,10 @@ trarin bpm bombo.wav                                     # tempo de un audio
 trarin convertir-audio voz.wav voz48 --frecuencia 48000 --mono   # voz48.L.wav y voz48.R.wav
 trarin entradas                                          # interfaces de audio del computador
 trarin grabar bombo --interfaz MOTU --entradas 1 --bpm 90   # graba y mide, con metrónomo (Ctrl+C termina)
+trarin mezclar bombo.wav pifilka.wav@-6@-40 -o idea1.wav  # capas con volumen y paneo
+trarin grabar voz --interfaz MOTU --capas idea1.json     # graba otra capa encima
+trarin loop idea1.json -o vuelta.wav --desde 5 --hasta 8 --bpm 90   # repite unos compases
+trarin sesion bombo.wav pifilka.wav -o tema.ptx --tempo-de bombo.wav --compas 3/4   # a Pro Tools, con su tempo
 trarin tomas bombo_toma1.wav bombo_toma2.wav             # cuál quedó mejor y por qué
 trarin cortar bombo_toma1.wav --escribir                 # un WAV por golpe, por fuerza, para un sampler
 trarin convertir tema.flp tema.ptx                       # de FL Studio a una sesión nueva de Pro Tools
@@ -150,7 +154,7 @@ Python con que se corrió. A mano, dentro de `mcpServers`:
 
 Cualquier otro cliente MCP sirve igual: el servidor es `trarin mcp`, por stdio.
 
-Herramientas (60), pensadas para que la IA sepa lo necesario sin leer la sesión
+Herramientas (64), pensadas para que la IA sepa lo necesario sin leer la sesión
 entera:
 
 | Grupo | Herramientas |
@@ -162,7 +166,7 @@ entera:
 | De un programa a otro | `convertir_sesion` (FL Studio → Pro Tools), `repartir_inserts` (un insert por canal en una copia del `.flp`, para exportar un audio por canal) |
 | Una sola sesión con respaldos | `reemplazar_sesion`, `respaldos_sesion`, `deshacer` |
 | Sonido | `fichas_calcular`, `ficha`, `ficha_midi`, `parecidos`, `buscar_sonidos`, `mapa_cancion`, `que_suena`, `revisar_niveles`, `onda`, `escuchar`, `exportar_pizarrita`, `medir_bpm`, `convertir_audio` |
-| Grabar | `entradas_audio`, `grabar`, `grabar_parar`, `comparar_tomas`, `cortar_golpes` |
+| Grabar | `entradas_audio`, `grabar`, `grabar_parar`, `comparar_tomas`, `cortar_golpes`, `mezclar_capas`, `hacer_loop`, `seguir_pulso`, `tomas_a_sesion` |
 | Trabajos | `trabajo_esperar`, `trabajo_estado`, `trabajo_matar`, `trabajos_recientes` |
 
 - Lo que tarda (armar, consolidar, fichas, escuchar, bpm, convertir audio) corre
