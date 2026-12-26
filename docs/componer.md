@@ -87,6 +87,29 @@ patrones sin esa curva, el control vuelve a su reposo (expresión 127, los demá
 En una pista con pitch no se aplica la soltura de tiempo, para que las notas calcen con la curva.
 Que un control haga algo depende del instrumento.
 
+## Partir de un tarareo
+
+`audio_a_notas` (`trarin audio-a-notas tarareo.wav --bpm 90`) escucha una melodía grabada, una nota
+a la vez, y devuelve cada nota con su segundo, su largo y cuánto se desafina, más un `texto` que es
+la misma melodía escrita como `notas`. Con `mid` la deja además en un `.mid`.
+
+- **Con metrónomo sale mucho mejor**: con `bpm`, el primer compás parte en el segundo 0, como en las
+  tomas de `grabar`. Sin él, el tempo se deduce de lo cantado y puede ser otro.
+- **Separar las notas repetidas** («ta ta», no «taaa»): dos iguales y muy ligadas se leen como una.
+- La `grilla` (por omisión `1/8`) es a qué se acomoda el ritmo; `1/16` para más detalle, `1/8t` para
+  tresillos.
+- La afinación se compara con la de la propia toma, así que no importa partir de cualquier altura.
+- No sirve para acordes, percusión ni sonidos con varias alturas a la vez.
+
+Pide `trarin[audio]`.
+
+## Llevarla a Pro Tools
+
+`midi_a_sesion` (`trarin midi-a-sesion idea.mid -o idea.ptx`) arma una sesión nueva a 48 kHz con el
+tempo, el compás y una pista de instrumento vacía por cada pista, con su nombre y sus notas. Los
+controles (expresión, modulación, pitch) no pasan: para tenerlos hay que importar el `.mid` en Pro
+Tools. En FL Studio y Ableton, el `.mid` se importa directo.
+
 ## Oírla sin un DAW
 
 `escuchar_midi` (`trarin escuchar-midi idea.mid`), o `mp3` al componer (`--mp3`), deja un MP3 o WAV
@@ -99,8 +122,10 @@ Necesita dos cosas que no vienen con trarin:
 
 - [FluidSynth](https://www.fluidsynth.org): en el PATH, descomprimido en `~/.trarin/sonidos` o
   indicado en `TRARIN_FLUIDSYNTH`.
-- Un banco General MIDI (`.sf2`; probado con FluidR3) en `~/.trarin/sonidos`, en
-  `/usr/share/sounds/sf2` o indicado en `TRARIN_BANCO`.
+- Un banco General MIDI (`.sf2`) en `~/.trarin/sonidos`, en `/usr/share/sounds/sf2` o indicado en
+  `TRARIN_BANCO`. Basta uno liviano: TimGM6mb (6 MB, paquete `timgm6mb-soundfont` de Debian) trae
+  todos los instrumentos. FluidR3 (148 MB, paquete `fluid-soundfont-gm`) suena mejor y es opcional:
+  si están los dos en la carpeta, se usa el más grande.
 
 Y `trarin[audio]` y `trarin[mp3]`.
 

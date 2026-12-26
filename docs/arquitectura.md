@@ -108,9 +108,9 @@ Decisiones tomadas para el armador de shows:
 | `fichas.py`, `ficha_midi.py`, `parecido.py`, `onda.py`, `nivelar.py`, `escucha.py`, `pizarrita.py` | Medir y comparar el sonido, dibujarlo, nivelarlo, mezclarlo rápido y exportarlo |
 | `bpm.py`, `tempo_propuesto.py`, `pulso.py`, `golpes.py`, `luces.py` | Tempo, pulso de lo tocado, y MIDI desde los golpes |
 | `edicion.py`, `consolidar.py`, `hoja.py`, `plantillas/` | Editar clips por compás, juntar pistas, la hoja del show y las reglas con nombre |
-| `convertir.py` | De FL Studio a Pro Tools, y un insert por canal en una copia del `.flp` |
+| `convertir.py` | De FL Studio o de un `.mid` a Pro Tools, y un insert por canal en una copia del `.flp` |
 | `grabacion.py`, `tomas.py`, `sesion_tomas.py` | Grabar y medir, trabajar las tomas y pasarlas a una sesión |
-| `componer.py`, `midi_smf.py`, `sonidos.py` | MIDI desde una receta en texto (ver `componer.md`), leer y armar `.mid`, y pasarlo a MP3 con FluidSynth |
+| `componer.py`, `melodia.py`, `midi_smf.py`, `sonidos.py` | MIDI desde una receta en texto (ver `componer.md`), las notas de un tarareo, leer y armar `.mid`, y pasarlo a MP3 con FluidSynth |
 | `archivos.py`, `cache.py`, `errores.py`, `audio.py` | Escritura entera o nada, caché, sesiones dañadas y WAV |
 
 ## Principios

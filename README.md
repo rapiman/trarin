@@ -97,13 +97,16 @@ trarin sesion bombo.wav pifilka.wav -o tema.ptx --tempo-de bombo.wav --compas 3/
 trarin tomas bombo_toma1.wav bombo_toma2.wav             # cuál quedó mejor y por qué
 trarin cortar bombo_toma1.wav --escribir                 # un WAV por golpe, por fuerza, para un sampler
 trarin componer idea.json -o idea.mid                    # MIDI desde una receta en texto (ver docs/componer.md)
+trarin audio-a-notas tarareo.wav --bpm 90 --mid idea.mid   # las notas de una melodía grabada
+trarin midi-a-sesion idea.mid -o idea.ptx                # a una sesión nueva de Pro Tools
 trarin escuchar-midi idea.mid                            # a MP3, con instrumentos genéricos (FluidSynth, ver abajo)
 trarin convertir tema.flp tema.ptx                       # de FL Studio a una sesión nueva de Pro Tools (--audio, ver abajo)
 trarin repartir tema.flp -o tema_separado.flp            # cada canal en su insert, para exportar un audio por canal
 ```
 
 `trarin escuchar-midi` (y `componer --mp3`) usa [FluidSynth](https://www.fluidsynth.org) y un banco
-de sonidos General MIDI (`.sf2`, por ejemplo FluidR3), que se instalan aparte. Los busca en el PATH
+de sonidos General MIDI (`.sf2`), que se instalan aparte. Basta uno liviano como TimGM6mb (6 MB);
+FluidR3 (148 MB) suena mejor y es opcional. Los busca en el PATH
 y en `~/.trarin/sonidos`; `TRARIN_FLUIDSYNTH` y `TRARIN_BANCO` indican otros.
 
 `trarin convertir` pasa el tempo, el compás, los marcadores y las notas (cada canal
@@ -165,7 +168,7 @@ Python con que se corrió. A mano, dentro de `mcpServers`:
 
 Cualquier otro cliente MCP sirve igual: el servidor es `trarin mcp`, por stdio.
 
-Herramientas (66), pensadas para que la IA sepa lo necesario sin leer la sesión
+Herramientas (68), pensadas para que la IA sepa lo necesario sin leer la sesión
 entera:
 
 | Grupo | Herramientas |
@@ -178,7 +181,7 @@ entera:
 | Una sola sesión con respaldos | `reemplazar_sesion`, `respaldos_sesion`, `deshacer` |
 | Sonido | `fichas_calcular`, `ficha`, `ficha_midi`, `parecidos`, `buscar_sonidos`, `mapa_cancion`, `que_suena`, `revisar_niveles`, `onda`, `escuchar`, `exportar_pizarrita`, `medir_bpm`, `convertir_audio` |
 | Grabar | `entradas_audio`, `grabar`, `grabar_parar`, `comparar_tomas`, `cortar_golpes`, `mezclar_capas`, `hacer_loop`, `seguir_pulso`, `tomas_a_sesion` |
-| Componer | `componer_midi` (un `.mid` nuevo desde una receta en texto simple), `escuchar_midi` (un `.mid` a MP3) |
+| Componer | `componer_midi` (un `.mid` nuevo desde una receta en texto simple), `escuchar_midi` (un `.mid` a MP3), `audio_a_notas` (un tarareo a notas), `midi_a_sesion` (un `.mid` a Pro Tools) |
 | Trabajos | `trabajo_esperar`, `trabajo_estado`, `trabajo_matar`, `trabajos_recientes` |
 
 - Lo que tarda (armar, consolidar, fichas, escuchar, bpm, convertir audio) corre
@@ -197,7 +200,8 @@ entera:
   base para grabar encima, y `tomas_a_sesion` las pasa a una sesión de Pro Tools, si hace
   falta con la grilla siguiendo lo tocado (`seguir_pulso`).
 - **Componer**: `componer_midi` escribe un `.mid` desde una receta en texto y `escuchar_midi`
-  lo pasa a MP3 con instrumentos genéricos. Ver [`docs/componer.md`](docs/componer.md).
+  lo pasa a MP3 con instrumentos genéricos. `audio_a_notas` parte de un tarareo y
+  `midi_a_sesion` termina en Pro Tools. Ver [`docs/componer.md`](docs/componer.md).
 - **Fichas de sonido**: se calculan una vez por sesión, a pedido, y quedan en
   `trarin/fichas/` junto a ella. Por pista, canción o archivo: dónde suena de
   verdad, silencios, pico, RMS, LUFS (BS.1770), saturación, clics, cortes, mono o

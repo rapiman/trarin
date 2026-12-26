@@ -193,6 +193,17 @@ def main(argv=None):
     cp.add_argument("receta")
     cp.add_argument("-o", "--salida", required=True, help=".mid nuevo")
     cp.add_argument("--mp3", action="store_true", help="además un MP3 al lado, con instrumentos genéricos (necesita FluidSynth)")
+    an = sub.add_parser("audio-a-notas", help="notas de una melodía grabada (tarareo, silbido, un viento), una a la vez "
+                                               "(requiere trarin[audio])")
+    an.add_argument("toma")
+    an.add_argument("--bpm", type=float, default=0.0, help="el del metrónomo; sin él, el tempo se deduce")
+    an.add_argument("--compas", default="4/4")
+    an.add_argument("--grilla", default="1/8", help="a qué se acomoda el ritmo (1/8, 1/16, 1/8t…)")
+    an.add_argument("--primer-tiempo", type=float, default=-1.0, help="segundo donde parte el primer compás")
+    an.add_argument("--mid", default="", help="además, escribe este .mid nuevo")
+    ms = sub.add_parser("midi-a-sesion", help="pasa un .mid a una sesión nueva de Pro Tools, una pista de instrumento por pista")
+    ms.add_argument("midi")
+    ms.add_argument("-o", "--salida", required=True, help="sesión .ptx nueva")
     em = sub.add_parser("escuchar-midi", help="pasa un .mid a MP3 o WAV con instrumentos genéricos (necesita FluidSynth y un .sf2)")
     em.add_argument("midi")
     em.add_argument("-o", "--salida", default="", help=".mp3 o .wav nuevo (por defecto, al lado y con el mismo nombre)")
@@ -673,6 +684,33 @@ def main(argv=None):
         for x in informe["pistas"]:
             print(f"  {x['tipo']:<12} {x['nombre']}: {x['clips']} clips")
         for x in informe["avisos"]:
+            print(f"  aviso: {x}")
+        return
+    if a.orden == "audio-a-notas":
+        from . import melodia
+        try:
+            r = melodia.transcribir(a.toma, a.bpm, a.compas, a.grilla, a.primer_tiempo)
+            if a.mid:
+                print("escrito " + melodia.a_midi(r, a.mid)["archivo"])
+        except (melodia.ErrorAudio, ValueError, OSError) as e:
+            p.error(str(e))
+        for n in r["notas"]:
+            print(f"  {n['en_s']:7.2f} s  {n['largo_s']:5.2f} s  {n['nota']:<4} {n['cents']:+4d} cents  {n['db']:6.1f} dB")
+        print(f"{r['compases']} compases de {r['compas']} a {r['bpm']:g} bpm, {r['rango']}, afinación {r['afinacion_cents']:+d} cents")
+        print(r["texto"])
+        for x in r["avisos"]:
+            print(f"  aviso: {x}")
+        return
+    if a.orden == "midi-a-sesion":
+        from .convertir import ErrorConversion, midi_a_protools
+        try:
+            r = midi_a_protools(a.midi, a.salida)
+        except (ErrorConversion, OSError) as e:
+            p.error(str(e))
+        _escrito(r["salida"], None, "armada desde un MIDI")
+        for x in r["pistas"]:
+            print(f"  {x['nombre']}: {x['notas']} notas")
+        for x in r["avisos"]:
             print(f"  aviso: {x}")
         return
     if a.orden == "escuchar-midi":

@@ -17,6 +17,12 @@ Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.
   `trarin/sonidos.py`): un MP3 o WAV con instrumentos genéricos, elegidos por nombre en la
   receta. Usa FluidSynth y un banco `.sf2`, opcionales. El `.mid` no lleva instrumentos ni
   volúmenes. Pruebas en `pruebas/test_sonidos.py`.
+- **De un tarareo a notas** (`audio_a_notas`, `trarin audio-a-notas`; `trarin/melodia.py`): qué nota
+  suena, cuándo, cuánto dura y cuánto se desafina, y la melodía escrita para `componer_midi`, con
+  metrónomo o deduciendo el tempo. La altura se mide con el método YIN. Pruebas en
+  `pruebas/test_melodia.py`.
+- **De un MIDI a Pro Tools** (`midi_a_sesion`, `trarin midi-a-sesion`): sesión nueva a 48 kHz con
+  tempo, compás y una pista de instrumento por pista; relee lo escrito nota por nota.
 - **Documentación al día**: la hoja de ruta suma grabar y componer; `docs/arquitectura.md`, un mapa
   de los módulos; se corrige lo que figuraba como pendiente y ya estaba (servidor MCP, pistas
   de instrumento desde el modelo común, tramos de los clips de FL Studio).

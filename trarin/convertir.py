@@ -1,8 +1,9 @@
 """Conversión de una sesión de un programa a otro, sin los plugins.
 
-Por ahora: FL Studio (.flp) → Pro Tools (.ptx).
+Por ahora: FL Studio (.flp) → Pro Tools (.ptx), y un .mid → Pro Tools.
 
-    a_protools(origen, salida)  -> informe (dict)
+    a_protools(origen, salida)      -> informe (dict)
+    midi_a_protools(mid, salida)    -> informe (dict)
 
 Se parte de una sesión de Pro Tools con una pista de cada tipo (la plantilla
 `plantillas/pistas_48k.ptx`, guardada en Pro Tools 12 a 48 kHz), se crean las
@@ -58,6 +59,96 @@ def _ruta_audio(ruta, carpeta_origen):
         if p.is_file():
             return p
     return None
+
+
+def _armar(base, plantilla, salida, pistas, archivos, tempo, compases, marcadores):
+    """Escribe 'salida' desde la plantilla: crea las pistas y quita las que traía."""
+    modelos = [p["id"] for p in base["pistas"]]
+    paso1 = dict(base)
+    paso1["pistas"] = base["pistas"] + pistas
+    paso1["archivos"] = base["archivos"] + archivos
+    paso1["tempo"] = [{"tick": t["tick"], "bpm": t["bpm"]} for t in tempo]
+    if compases:
+        paso1["compases"] = [{k: c[k] for k in ("tick", "numerador", "denominador")} for c in compases]
+    paso1["marcadores"] = base["marcadores"] + marcadores
+    tmp = str(salida.with_name(f".{salida.stem}.trarin-{os.getpid()}.ptx"))     # en la misma carpeta que la salida
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+    try:
+        try:
+            aplicar(paso1, str(plantilla), tmp)
+            paso2 = a_comun(leer_nativo(tmp))       # sin pasar por la caché: es un archivo temporal
+            paso2["pistas"] = [p for p in paso2["pistas"] if p["id"] not in modelos]
+            aplicar(paso2, tmp, str(salida))
+        except (ErrorComun, ErrorEscritura) as e:
+            if salida.exists():
+                salida.unlink()
+            raise ErrorConversion(str(e)) from e
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def midi_a_protools(mid, salida):
+    """Un .mid a una sesión nueva de Pro Tools (48 kHz): tempo, compás y cada pista con
+    notas como pista de instrumento vacía, con su nombre y un clip MIDI. Devuelve
+    {'salida', 'pistas', 'avisos'}."""
+    from . import midi_smf
+    mid, salida = Path(mid), Path(salida)
+    if salida.suffix.lower() != ".ptx":
+        raise ErrorConversion("la salida debe ser una sesión de Pro Tools (.ptx)")
+    if salida.exists():
+        raise ErrorConversion(f"ya existe: {salida} (elija otro nombre)")
+    try:
+        m = midi_smf.leer(mid)
+    except midi_smf.ErrorMidi as e:
+        raise ErrorConversion(str(e)) from e
+    base = leer_comun(str(PLANTILLA))
+    usados = {p["id"] for p in base["pistas"]}
+
+    def t(tick):
+        return tick * T.TICKS_NEGRA // m["ppq"]
+    con_notas = [p for p in m["pistas"] if p["notas"]]
+    if not con_notas:
+        raise ErrorConversion(f"{mid.name} no tiene notas")
+    tempo = [{"tick": t(k), "bpm": v} for k, v in sorted(dict(m["tempo"]).items())] or [{"tick": 0, "bpm": 120.0}]
+    if tempo[0]["tick"]:
+        tempo.insert(0, {"tick": 0, "bpm": 120.0})
+    compases = [{"tick": t(k), "numerador": n, "denominador": d}
+                for k, (n, d) in sorted({k: (n, d) for k, n, d in m["compases"]}.items())]
+    if not compases or compases[0]["tick"]:
+        compases.insert(0, {"tick": 0, "numerador": 4, "denominador": 4})
+    # los clips terminan juntos, al final de un compás
+    fin = max(t(n[0] + n[1]) for p in con_notas for n in p["notas"])
+    c = [x for x in compases if x["tick"] < fin][-1]
+    barra = T.TICKS_NEGRA * 4 // c["denominador"] * c["numerador"]
+    fin = c["tick"] + -(-(fin - c["tick"]) // barra) * barra
+    pistas, avisos, curvas = [], [], []
+    for k, p in enumerate(con_notas):
+        nombre = _nombre_libre(p["nombre"] or f"MIDI {k + 1}", usados)
+        pistas.append({"nombre": nombre, "tipo": "instrumento",
+                       "clips": [{"tipo": "midi", "nombre": nombre, "tick": 0, "largo_ticks": fin,
+                                  "notas": [{"tick": t(n[0]), "largo_ticks": max(t(n[1]), 1), "nota": n[2],
+                                             "velocidad": n[3]} for n in p["notas"]]}]})
+        if p["controles"]:
+            curvas.append(nombre)
+    if curvas:
+        avisos.append("los controles (expresión, modulación, pitch…) no pasan a la sesión: " + ", ".join(curvas)
+                      + "; para tenerlos, importar el .mid en Pro Tools")
+    _armar(base, PLANTILLA, salida, pistas, [], tempo, compases, [])
+    # lo escrito se relee nota por nota
+    hay = {p["nombre"]: sorted((n["tick"], n["largo_ticks"], n["nota"], n["velocidad"]) for c in p["clips"] for n in c["notas"])
+           for p in a_comun(leer_nativo(str(salida)))["pistas"]}
+    mal = [p["nombre"] for p in pistas
+           if hay.get(p["nombre"]) != sorted((n["tick"], n["largo_ticks"], n["nota"], n["velocidad"])
+                                             for n in p["clips"][0]["notas"])]
+    if mal:
+        salida.unlink()
+        raise ErrorConversion(f"la verificación falló, no se escribió (pistas: {', '.join(mal)})")
+    return {"salida": str(salida), "pistas": [{"nombre": p["nombre"], "notas": len(p["clips"][0]["notas"])} for p in pistas],
+            "avisos": avisos}
 
 
 def a_protools(origen, salida, plantilla=None, audio_exportado=None):
@@ -234,33 +325,9 @@ def a_protools(origen, salida, plantilla=None, audio_exportado=None):
                               + ("; " + "; ".join(avisos) if avisos else "") + ")")
     avisos.append("no se pasan los plugins, el mezclador de FL Studio (inserts, volumen, paneo) ni la automatización")
 
-    paso1 = dict(base)
-    paso1["pistas"] = base["pistas"] + pistas
-    paso1["archivos"] = base["archivos"] + archivos
-    paso1["tempo"] = [{"tick": t["tick"], "bpm": t["bpm"]} for t in fl["tempo"]]
-    if fl["compases"]:
-        paso1["compases"] = [{k: c[k] for k in ("tick", "numerador", "denominador")} for c in fl["compases"]]
-    paso1["marcadores"] = base["marcadores"] + [
-        {"id": f"fl:{k}", "nombre": m.get("nombre") or f"Marcador {k + 1}", "tick": m["tick"]}
-        for k, m in enumerate(fl["marcadores"])]
-    tmp = str(salida.with_name(f".{salida.stem}.trarin-{os.getpid()}.ptx"))     # en la misma carpeta que la salida
-    if os.path.exists(tmp):
-        os.unlink(tmp)
-    try:
-        try:
-            aplicar(paso1, str(plantilla), tmp)
-            paso2 = a_comun(leer_nativo(tmp))       # sin pasar por la caché: es un archivo temporal
-            paso2["pistas"] = [p for p in paso2["pistas"] if p["id"] not in modelos]
-            aplicar(paso2, tmp, str(salida))
-        except (ErrorComun, ErrorEscritura) as e:
-            if salida.exists():
-                salida.unlink()
-            raise ErrorConversion(str(e)) from e
-    finally:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
+    _armar(base, plantilla, salida, pistas, archivos, fl["tempo"], fl["compases"],
+           [{"id": f"fl:{k}", "nombre": m.get("nombre") or f"Marcador {k + 1}", "tick": m["tick"]}
+            for k, m in enumerate(fl["marcadores"])])
     return {"salida": str(salida), "frecuencia": fs,
             "pistas": [{"nombre": p["nombre"], "tipo": p["tipo"], "clips": len(p["clips"])} for p in pistas],
             "clips_midi": n_midi, "clips_audio": n_audio,

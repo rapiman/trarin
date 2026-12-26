@@ -5,7 +5,7 @@ camino; lo demás está pendiente. Las fases van en orden: cada una se apoya en 
 
 ## Fase 1 — Servidor MCP completo ✅
 
-- ✅ 66 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
+- ✅ 68 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
   de audio, comparar versiones, también por canción, uniones entre canciones, comparar con
   la sesión original), revisión (lint), notas y respaldos (reemplazar, deshacer), consolidar
   y grupos con su plan y plantillas con nombre, bpm y tempo propuesto, conversión de audio,
@@ -123,7 +123,13 @@ Que la IA escriba música en texto, sin ocuparse del formato (`docs/componer.md`
 - ✅ `componer_midi`: notas, golpes por pasos, patrones, secciones compartidas, fuerza por
   sección y curvas de expresión, modulación, pedal, pitch o cualquier CC.
 - ✅ `escuchar_midi`: MP3 o WAV con FluidSynth e instrumentos genéricos, solo a pedido.
-- Pendiente: abrir uno en un DAW. Sin hacer: cambios de tempo y de compás, transponer patrones y
+- ✅ `audio_a_notas`: las notas de un tarareo o de un viento, una a la vez, y su texto en compases.
+  Probado con melodías sintéticas; falta una voz real. Las notas repetidas muy ligadas se juntan.
+- ✅ `midi_a_sesion`: un `.mid` a una sesión nueva de Pro Tools. Sin abrir todavía en Pro Tools.
+- Pendiente: un `.flp` nuevo (hay que crear canales y patrones; mientras, el `.mid` se importa en
+  FL Studio).
+- Descartado, para que trarin siga liviano: la partitura desde la receta.
+- Pendiente: abrir un `.mid` en un DAW. Sin hacer: cambios de tempo y de compás, transponer patrones y
   pasar un `.mid` a receta.
 
 ## Para llevar a Pizarrita
@@ -149,7 +155,7 @@ Que la IA escriba música en texto, sin ocuparse del formato (`docs/componer.md`
 Los tres últimos errores graves (ancla de la línea de tiempo, convención CERO de las notas,
 regiones con desplazamiento) se descubrieron abriendo Pro Tools. Pendiente:
 
-- ✅ **Pruebas de regresión** (`python -m unittest discover -s pruebas`, 92 pruebas, 25 s; corren solas en GitHub en Linux,
+- ✅ **Pruebas de regresión** (`python -m unittest discover -s pruebas`, 97 pruebas, 30 s; corren solas en GitHub en Linux,
   Windows y Mac con cada cambio):
   descifrar → cifrar mismos bytes; aplicar sin cambios deja el modelo igual; tempo con ancla,
   renombrar y mezcla sobreviven la ida y vuelta; la revisión da limpio en lo guardado por Pro

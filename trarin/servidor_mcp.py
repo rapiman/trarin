@@ -82,6 +82,9 @@ Reglas:
   'capas' y su bpm. «Pásalo a Pro Tools»: `tomas_a_sesion`, con bpm si se grabó con metrónomo,
   o con tempo_de si se tocó libre (primero `seguir_pulso`, y contarle a la persona el pulso y
   el primer tiempo hallados: puede ser el doble, la mitad u otro «uno»).
+- «Te tarareo una idea»: `grabar` (con metrónomo si se puede: el ritmo sale mucho mejor) y
+  `audio_a_notas`; con el 'texto' se sigue en `componer_midi`. Contar las notas halladas en
+  palabras y confirmar antes de armar encima. «Pásalo a Pro Tools»: `midi_a_sesion`.
 - MIDI desde una idea (un ritmo, un bajo, una melodía): `componer_midi` con una receta en
   texto; no armar los bytes del .mid a mano. Para cambiar algo, editar la receta que queda al
   lado y componer con otro nombre. Para oírla, mp3=True o `escuchar_midi`, solo cuando la
@@ -181,7 +184,7 @@ SOLO_LEEN = {
     "comparar_con_original", "uniones", "revisar", "revisar_midi", "paneo_live", "notas", "compatibilidad",
     "planear_show", "plan_consolidar", "plan_grupos", "respaldos_sesion", "ficha_midi",
     "buscar_sonidos", "revisar_niveles", "trabajo_esperar", "trabajo_estado", "trabajos_recientes",
-    "entradas_audio", "comparar_tomas", "seguir_pulso",
+    "entradas_audio", "comparar_tomas", "seguir_pulso",          # «audio_a_notas» no: con 'mid' escribe
 }       # «parecidos» y «ficha» no: con un WAV suelto calculan y guardan su ficha
 MUEVEN_O_DETIENEN = {"reemplazar_sesion", "deshacer", "trabajo_matar"}
 
@@ -1310,6 +1313,38 @@ def crear():
         from . import sonidos
         midi = _existe(midi)
         return sonidos.sonar(midi, str(_salida_nueva(salida or str(Path(midi).with_suffix(".mp3")))), pistas)
+
+    @herramienta
+    def audio_a_notas(toma: str, bpm: float = 0, compas: str = "4/4", grilla: str = "1/8", primer_tiempo_s: float = -1,
+                      minimo_hz: float = 70, maximo_hz: float = 2000, mid: str = "") -> dict:
+        """Una melodía grabada (tarareo, silbido, voz, un viento) → sus notas: segundo,
+        largo, nota, cents de desafinación y nivel, y 'texto', la misma melodía como
+        'notas' de componer_midi, en compases. Una nota a la vez: no sirve para
+        acordes, percusión ni sonidos con varias alturas. Hasta 5 minutos.
+        bpm (cuenta los tiempos del compás): el del metrónomo si lo hubo; sin él, el
+        tempo se deduce y puede ser otro. primer_tiempo_s: segundo donde parte el
+        primer compás (por omisión, 0 con bpm y la primera nota sin él). grilla: a qué
+        se acomoda el ritmo del texto (1/8, 1/16, 1/8t…). minimo_hz y maximo_hz acotan
+        la búsqueda si salen octavas equivocadas. mid: además escribe ese .mid NUEVO.
+        Es un borrador: revisar 'avisos' y lo que suene raro, y preguntar si calza."""
+        from . import melodia
+        destino = str(_salida_nueva(mid)) if mid else ""
+        r = melodia.transcribir(_existe(toma), bpm, compas, grilla, primer_tiempo_s, minimo_hz, maximo_hz)
+        if destino:
+            r["mid"] = melodia.a_midi(r, destino)["archivo"]
+        return r
+
+    @herramienta
+    def midi_a_sesion(midi: str, salida: str) -> dict:
+        """Pasa un .mid (de componer_midi o de otro programa) a una sesión NUEVA de Pro
+        Tools (.ptx, 48 kHz): tempo, compás y una pista de instrumento vacía por cada
+        pista con notas, con su nombre y su clip MIDI; falta ponerle el instrumento.
+        No pasan los controles (expresión, modulación, pitch): se avisa."""
+        from .convertir import midi_a_protools
+        from .vistas import tras_escribir
+        p = _salida_nueva(salida)
+        r = midi_a_protools(_existe(midi), str(p))
+        return {**r, **tras_escribir(None, str(p), "armada desde un MIDI")}
 
     # ------------------------------------------------------------ trabajos
 
