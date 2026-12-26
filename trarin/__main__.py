@@ -110,7 +110,7 @@ def main(argv=None):
     l.add_argument("--yaml", action="store_true", help="YAML en vez de JSON (requiere pyyaml)")
     l.add_argument("--resumen", action="store_true", help="solo un resumen legible")
     l.add_argument("--comun", action="store_true", help="modelo común trarin/1 (mismo JSON para ptx, als y flp)")
-    e = sub.add_parser("escribir", help="aplica un JSON editado sobre una copia de la sesión original (.als o .flp)")
+    e = sub.add_parser("escribir", help="aplica un JSON editado sobre una copia de la sesión original (.als, .flp, o .ptx si se leyó con --comun)")
     e.add_argument("json")
     e.add_argument("--plantilla", required=True, help="sesión original de la que se leyó el JSON")
     e.add_argument("-o", "--salida", required=True, help="archivo nuevo (nunca se sobrescribe la plantilla)")
@@ -189,6 +189,13 @@ def main(argv=None):
     st.add_argument("--compas", default="4/4")
     st.add_argument("--tempo-de", default="", help="toma tocada libre: la grilla sigue su pulso, compás a compás")
     st.add_argument("--primer-tiempo", type=float, default=-1.0, help="un segundo donde cae el primer tiempo de un compás")
+    cp = sub.add_parser("componer", help="escribe un .mid nuevo desde una receta .json (formato en docs/componer.md)")
+    cp.add_argument("receta")
+    cp.add_argument("-o", "--salida", required=True, help=".mid nuevo")
+    cp.add_argument("--mp3", action="store_true", help="además un MP3 al lado, con instrumentos genéricos (necesita FluidSynth)")
+    em = sub.add_parser("escuchar-midi", help="pasa un .mid a MP3 o WAV con instrumentos genéricos (necesita FluidSynth y un .sf2)")
+    em.add_argument("midi")
+    em.add_argument("-o", "--salida", default="", help=".mp3 o .wav nuevo (por defecto, al lado y con el mismo nombre)")
     tm = sub.add_parser("tomas", help="compara varias tomas WAV de lo mismo y dice cuál quedó mejor y por qué (solo lee)")
     tm.add_argument("tomas", nargs="+")
     tm.add_argument("--bpm", type=float, default=0.0, help="si se grabaron con metrónomo")
@@ -666,6 +673,33 @@ def main(argv=None):
         for x in informe["pistas"]:
             print(f"  {x['tipo']:<12} {x['nombre']}: {x['clips']} clips")
         for x in informe["avisos"]:
+            print(f"  aviso: {x}")
+        return
+    if a.orden == "escuchar-midi":
+        from . import sonidos
+        try:
+            r = sonidos.sonar(a.midi, a.salida)
+        except (ValueError, RuntimeError, OSError) as e:
+            p.error(str(e))
+        print(f"escrito {r['audio']}: {r['segundos']} s, con {r['banco']}")
+        for x in r["pistas"]:
+            print(f"  {x['pista']}: {x['suena']}")
+        for x in r["avisos"]:
+            print(f"  aviso: {x}")
+        return
+    if a.orden == "componer":
+        from . import componer
+        try:
+            r = componer.escribir(a.receta, a.salida, a.mp3)
+        except (ValueError, OSError) as e:
+            p.error(str(e))
+        print(f"escrito {r['archivo']}: {r['compases']} compases de {r['compas']}, {r['segundos']} s, negra = {r['bpm_negra']:g}")
+        if r["mp3"]:
+            print(f"escrito {r['mp3']}")
+        for x in r["pistas"]:
+            print(f"  canal {x['canal']:>2}  {x['nombre']}: {x['notas']} notas" + (f" ({x['rango']})" if x["rango"] else "")
+                  + (f"; curvas: {', '.join(x['curvas'])}" if x["curvas"] else ""))
+        for x in r["avisos"]:
             print(f"  aviso: {x}")
         return
     if a.orden in ("cortar", "tomas", "mezclar", "loop", "sesion"):

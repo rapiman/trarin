@@ -4,7 +4,7 @@
 
 | DAW | Lectura | Escritura |
 |---|---|---|
-| Pro Tools `.ptx` (12, 2019, 2026) | amplia (ver `formato_ptx.md`) | desde el modelo común: nombre y mezcla de pistas, posición y mute de regiones, agregar y quitar clips de audio (incluidos archivos y regiones nuevos), posición y notas de clips MIDI, clips MIDI nuevos y borrados, marcadores (cambiar, agregar, borrar), tempo, compases, pistas nuevas (audio mono o estéreo, MIDI, auxiliares), quitar pistas de audio, MIDI y auxiliares |
+| Pro Tools `.ptx` (12, 2019, 2026) | amplia (ver `formato_ptx.md`) | desde el modelo común: nombre y mezcla de pistas, posición y mute de regiones, agregar y quitar clips de audio (incluidos archivos y regiones nuevos), posición y notas de clips MIDI, clips MIDI nuevos y borrados, marcadores (cambiar, agregar, borrar), tempo, compases, pistas nuevas y quitadas (audio mono o estéreo, MIDI, instrumento, auxiliares), automatización de volumen, paneo y mute |
 | Ableton Live `.als` (12; sets de 11 reguardados) | tempo, compás, marcadores, pistas, clips del Arrangement y de Session, notas, audio y warp, mezcla, envíos, dispositivos, automatización de mezcla | tempo, compás, marcadores, pistas (nombre, volumen, paneo, mute), clips (posición, nombre, notas) |
 | FL Studio `.flp` (12, 20, 21) | tempo, compás, canales, patrones y notas, arreglos y playlist, marcadores, inserts con efectos, volumen y paneo | tempo, compás, patrones (nombre, notas), playlist, canales (nombre, insert), volumen y paneo de inserts |
 
@@ -13,7 +13,7 @@ Uso:
 ```
 python -m trarin leer SESION.(ptx|als|flp) -o sesion.json
 # editar sesion.json (a mano o con una IA)
-python -m trarin escribir sesion.json --plantilla SESION.(als|flp) -o SESION_nueva.(als|flp)
+python -m trarin escribir sesion.json --plantilla SESION.(als|flp) -o SESION_nueva.(als|flp)   # .ptx: con leer --comun
 python -m trarin compatibilidad CANCION1.ptx CANCION2.ptx ...   # consulta antes de armar un show
 python -m trarin show plan SHOW.json                             # cómo quedarían las canciones juntas
 python -m trarin show armar SHOW.json                            # escribe la sesión del show
@@ -21,7 +21,7 @@ python -m trarin show armar SHOW.json                            # escribe la se
 
 ## Show (juntar sesiones)
 
-Decisiones tomadas para el armador de shows (en desarrollo):
+Decisiones tomadas para el armador de shows:
 
 - Antes de juntar, una **consulta de compatibilidad** (`compatibilidad.py`, solo lee): frecuencia
   de muestreo (distinta = bloqueo), bits de los archivos, tempo y compás de cada canción, duración,
@@ -61,8 +61,8 @@ Decisiones tomadas para el armador de shows (en desarrollo):
   llevan sus notas. Las sesiones originales no se tocan. Hay que correrlo en el computador donde
   están los archivos de audio (Pro Tools necesita sus identificadores). Verificado en Pro Tools 12
   juntando dos canciones (35 pistas): abre, guarda de nuevo sin perder nada y cierra; con el ruteo
-  y la automatización copiados, Pro Tools guarda de nuevo las mismas entradas, salidas y puntos. Aún no:
-  nada conocido; falta la prueba con las cinco canciones.
+  y la automatización copiados, Pro Tools guarda de nuevo las mismas entradas, salidas y puntos. Un
+  show real completo ya se armó y se tocó.
 - Los fundidos de los clips son obligatorios.
 - Frecuencia del show (`"frecuencia"`): las canciones con otra se convierten. Su audio pasa a
   archivos mono nuevos en «Audio Files» junto al show (`audio.py`, soxr) y todas las posiciones en
@@ -99,6 +99,20 @@ Decisiones tomadas para el armador de shows (en desarrollo):
   categoría en carriles que no se pisan. Los archivos de audio se ubican con la lista de rutas de
   la sesión (0x103A). Las pistas silenciadas no se tocan.
 
+## Otras partes
+
+| Módulos | Qué hacen |
+|---|---|
+| `servidor_mcp.py`, `trabajos.py`, `instalar.py` | Servidor MCP, lo que tarda en un proceso aparte, y la entrada en Claude Desktop |
+| `vistas.py`, `revision.py`, `notas.py`, `respaldos.py`, `origen.py`, `uniones.py` | Mirar por partes, revisar, anotar, respaldar y comparar una sesión |
+| `fichas.py`, `ficha_midi.py`, `parecido.py`, `onda.py`, `nivelar.py`, `escucha.py`, `pizarrita.py` | Medir y comparar el sonido, dibujarlo, nivelarlo, mezclarlo rápido y exportarlo |
+| `bpm.py`, `tempo_propuesto.py`, `pulso.py`, `golpes.py`, `luces.py` | Tempo, pulso de lo tocado, y MIDI desde los golpes |
+| `edicion.py`, `consolidar.py`, `hoja.py`, `plantillas/` | Editar clips por compás, juntar pistas, la hoja del show y las reglas con nombre |
+| `convertir.py` | De FL Studio a Pro Tools, y un insert por canal en una copia del `.flp` |
+| `grabacion.py`, `tomas.py`, `sesion_tomas.py` | Grabar y medir, trabajar las tomas y pasarlas a una sesión |
+| `componer.py`, `midi_smf.py`, `sonidos.py` | MIDI desde una receta en texto (ver `componer.md`), leer y armar `.mid`, y pasarlo a MP3 con FluidSynth |
+| `archivos.py`, `cache.py`, `errores.py`, `audio.py` | Escritura entera o nada, caché, sesiones dañadas y WAV |
+
 ## Principios
 
 1. **Un JSON por DAW con convenciones comunes** (`formato: trarin/0`): posiciones musicales en ticks
@@ -108,7 +122,8 @@ Decisiones tomadas para el armador de shows (en desarrollo):
    estado no documentado; se cambia solo lo que el JSON cambió y el resto se conserva. Sin cambios,
    el resultado es idéntico (FL) o equivalente (Ableton) al original. La plantilla nunca se sobrescribe.
 3. **Lo que no se modela se conserva opaco** (estado de plugins, dispositivos nativos, vistas).
-4. **Sin dependencias**: solo la biblioteca estándar de Python.
+4. **El núcleo, sin dependencias**: leer y escribir sesiones y componer MIDI usan solo la biblioteca
+   estándar de Python. Lo demás (numpy, soxr, lameenc, sounddevice, mcp, FluidSynth) es opcional.
 
 ## Fuentes y licencias
 
@@ -124,11 +139,13 @@ Decisiones tomadas para el armador de shows (en desarrollo):
 ## Decisiones
 
 - Modelo común `trarin/1` para editar los tres DAW con el mismo JSON (ver `modelo_comun.md`).
-  Pasar sesiones de un DAW a otro queda para después (requiere crear pistas y clips).
+- Pasar sesiones de un DAW a otro: se partió por FL Studio → Pro Tools (`convertir.py`); lo que falta
+  está en `ROADMAP.md`.
 - FL Studio: cada canal es una pista del modelo común.
 - Solo Pro Tools, Ableton y FL Studio; DAWproject descartado.
 
 ## Pendiente
 
-- Escritura de Pro Tools: crear selecciones, puntos de automatización, crear y quitar pistas de instrumento, auxiliares en sesiones sin uno que sirva de plantilla.
-- Servidor MCP.
+- Escritura de Pro Tools: auxiliares en sesiones sin uno que sirva de plantilla, automatización de
+  pistas MIDI y de parámetros de plugins, y rehacer un clip con fundido cruzado.
+- Lo demás, en `ROADMAP.md`.

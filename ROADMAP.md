@@ -1,18 +1,18 @@
 # Hoja de ruta
 
-Estado al 2026-12-21. Lo marcado ✅ está hecho y verificado; ⏳ está en curso o a medio
+Estado al 2026-12-26. Lo marcado ✅ está hecho y verificado; ⏳ está en curso o a medio
 camino; lo demás está pendiente. Las fases van en orden: cada una se apoya en la anterior.
 
 ## Fase 1 — Servidor MCP completo ✅
 
-- ✅ 64 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
+- ✅ 66 herramientas: vistas acotadas (resumen por pista o canción, detalle, rutas, archivos
   de audio, comparar versiones, también por canción, uniones entre canciones, comparar con
   la sesión original), revisión (lint), notas y respaldos (reemplazar, deshacer), consolidar
   y grupos con su plan y plantillas con nombre, bpm y tempo propuesto, conversión de audio,
   paneo de Live, shows, su hoja y sus luces, fichas (audio y MIDI), parecidos y búsqueda de
   sonidos, onda dibujada, escuchar y exportar a Pizarrita, niveles y nivelar, secciones,
-  editar clips por compás, MIDI (revisar, reparar, salidas, golpes), orden, cruces y
-  escribir.
+  editar clips por compás, MIDI (revisar, reparar, salidas, golpes), orden, cruces,
+  escribir, convertir desde FL Studio, grabar y trabajar las tomas, y componer MIDI.
 - ✅ Trabajos largos al estilo witral (id, avance por líneas nuevas, espera con tope de 40 s,
   matar, recientes).
 - ✅ Al escribir: relee, compara con el original y anota en `trarin/notas.md` junto a la
@@ -104,6 +104,28 @@ Lo aprendido en Pizarrita Edit Pro y PizarriSound, que se reutiliza:
 - ✅ **Hoja del show** para los músicos (`hoja_show`): orden, inicio, duración, tempo, compás,
   secciones y dónde entra cada pista, en Markdown junto a la sesión.
 
+## Grabar sin DAW ✅
+
+Grabar desde el chat, medir, sumar capas y terminar en Pro Tools.
+
+- ✅ `entradas_audio`, `grabar`, `grabar_parar`: un WAV por entrada, midiendo cada segundo, con
+  metrónomo, referencia o capas; ASIO en Windows.
+- ✅ `cortar_golpes`, `comparar_tomas`, `mezclar_capas`, `hacer_loop`.
+- ✅ `seguir_pulso` y `tomas_a_sesion`: sesión nueva de Pro Tools con una pista por toma y la
+  grilla siguiendo lo tocado. Una de prueba abrió en Pro Tools 12.5.
+- Pendiente: probar pulso y loop con un ritmo real seguido (hasta ahora, con audio simulado) y
+  la ganancia automática de la interfaz.
+
+## Componer MIDI ✅
+
+Que la IA escriba música en texto, sin ocuparse del formato (`docs/componer.md`).
+
+- ✅ `componer_midi`: notas, golpes por pasos, patrones, secciones compartidas, fuerza por
+  sección y curvas de expresión, modulación, pedal, pitch o cualquier CC.
+- ✅ `escuchar_midi`: MP3 o WAV con FluidSynth e instrumentos genéricos, solo a pedido.
+- Pendiente: abrir uno en un DAW. Sin hacer: cambios de tempo y de compás, transponer patrones y
+  pasar un `.mid` a receta.
+
 ## Para llevar a Pizarrita
 
 - La ficha de sonido al subir un audio (la IA de Pizarrita sabría qué es sin escucharlo).
@@ -127,7 +149,7 @@ Lo aprendido en Pizarrita Edit Pro y PizarriSound, que se reutiliza:
 Los tres últimos errores graves (ancla de la línea de tiempo, convención CERO de las notas,
 regiones con desplazamiento) se descubrieron abriendo Pro Tools. Pendiente:
 
-- ✅ **Pruebas de regresión** (`python -m unittest discover -s pruebas`, 54 pruebas, 15 s; corren solas en GitHub en Linux,
+- ✅ **Pruebas de regresión** (`python -m unittest discover -s pruebas`, 92 pruebas, 25 s; corren solas en GitHub en Linux,
   Windows y Mac con cada cambio):
   descifrar → cifrar mismos bytes; aplicar sin cambios deja el modelo igual; tempo con ancla,
   renombrar y mezcla sobreviven la ida y vuelta; la revisión da limpio en lo guardado por Pro
@@ -217,16 +239,16 @@ de instrumento vacía; los clips de la vista Session de Ableton se llevan.
   revisión limpia; 8 no tienen nada en la playlist. Falta abrir una en Pro Tools.
 - ⏳ **Audio de la playlist**: el código está (copias a WAV mono a la frecuencia de la
   sesión, pistas mono o estéreo, tramo del archivo de los clips cortados), pero Pro
-  Tools escribe cada archivo nuevo copiando otro de la sesión y la plantilla no tiene
-  ninguno. Falta una plantilla guardada en Pro Tools con un clip de audio corto.
+  Tools escribe cada archivo nuevo copiando otro de la sesión y la plantilla que usa la
+  conversión no tiene ninguno. Ya hay una que sí (`plantillas/pistas_audio_48k.ptx`, de
+  `tomas_a_sesion`); falta que la conversión la use.
 - ⏳ **Audio generado más MIDI** (decidido el 2026-12-21): cada canal pasa como una pista
   de audio con lo que suena en FL Studio, seco, y además su pista de instrumento con el
   MIDI. El audio se exporta a mano desde FL Studio con «Split mixer tracks», a una
   carpeta junto al proyecto. ✅ `trarin repartir` (`repartir_inserts`) deja una copia del
   `.flp` con un insert por canal (comprobado en FL Studio 21). ✅ `convertir --audio`
   recoge los `…_Insert N.wav` y suma una pista de audio por canal; FL Studio no exporta
-  la pista de un canal silenciado. Falta la plantilla con un archivo de audio modelo: sin
-  ella el audio no entra a la sesión.
+  la pista de un canal silenciado. Falta lo mismo que arriba: usar la plantilla con audio.
 - Pendiente en esta dirección: patrones que no están en la playlist, mezclador de FL
   Studio (volumen y paneo de inserts hacia auxiliares), audio estirado, audio que no es
   WAV, sesiones a 44,1 y 96 kHz, canales de sampler como audio colocado en cada nota

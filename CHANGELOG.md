@@ -3,6 +3,24 @@
 Formato: por fecha, de lo más nuevo a lo más antiguo. Versión del paquete: 0.1.0
 (todavía sin versiones publicadas).
 
+## 2026-12-26
+
+- **MIDI desde una idea** (`componer_midi`, `trarin componer`; `trarin/componer.py`): un `.mid`
+  nuevo, con una pista por instrumento, desde una receta en texto simple: notas con su
+  duración, golpes dibujados por pasos, patrones con su orden y variaciones leves de tiempo
+  y fuerza. Fuerza por sección o creciendo (`A*4@50>100%`), tramos de un patrón (`A[1-6]`),
+  secciones que comparten las pistas y curvas de expresión, modulación, pedal, pitch o
+  cualquier CC. Comprueba que cada compás esté completo, relee lo escrito y deja la receta al
+  lado para cambiarla. `midi_smf.py` ahora también arma archivos. Pruebas en
+  `pruebas/test_componer.py`; guía en `docs/componer.md`.
+- **Oír un MIDI sin DAW** (`escuchar_midi`, `trarin escuchar-midi`, y `mp3` en `componer_midi`;
+  `trarin/sonidos.py`): un MP3 o WAV con instrumentos genéricos, elegidos por nombre en la
+  receta. Usa FluidSynth y un banco `.sf2`, opcionales. El `.mid` no lleva instrumentos ni
+  volúmenes. Pruebas en `pruebas/test_sonidos.py`.
+- **Documentación al día**: la hoja de ruta suma grabar y componer; `docs/arquitectura.md`, un mapa
+  de los módulos; se corrige lo que figuraba como pendiente y ya estaba (servidor MCP, pistas
+  de instrumento desde el modelo común, tramos de los clips de FL Studio).
+
 ## 2026-12-25
 
 - **Grabar desde el micrófono o la interfaz** (`trarin/grabacion.py`; herramientas

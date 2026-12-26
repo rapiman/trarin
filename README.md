@@ -3,7 +3,8 @@
 Lee sesiones de DAW y las vuelca a texto (JSON) que cualquier persona o IA puede
 leer y editar; sobre esa representación arma shows (varias canciones en una sola
 sesión, sin desfases de audio, MIDI ni mapa de tempo), revisa, compara, mide el
-sonido y escribe los cambios de vuelta en una sesión nueva. Se usa por línea de
+sonido y escribe los cambios de vuelta en una sesión nueva. También graba tomas,
+compone MIDI desde texto y pasa ambas cosas a un DAW. Se usa por línea de
 comandos o como servidor MCP, para trabajar una sesión conversando con una IA.
 
 *Trarin* (mapudungun): amarrar, atar.
@@ -25,7 +26,9 @@ Versión 0.1 (alfa).
 
 Detalle por programa y decisiones abiertas en [`docs/arquitectura.md`](docs/arquitectura.md);
 lo descifrado del formato de Pro Tools, con el grado de confianza de cada dato, en
-[`docs/formato_ptx.md`](docs/formato_ptx.md). Lo que viene, en [`ROADMAP.md`](ROADMAP.md);
+[`docs/formato_ptx.md`](docs/formato_ptx.md) (también [Ableton](docs/formato_als.md) y
+[FL Studio](docs/formato_flp.md)); cómo escribir un MIDI en texto, en
+[`docs/componer.md`](docs/componer.md). Lo que viene, en [`ROADMAP.md`](ROADMAP.md);
 lo hecho, en [`CHANGELOG.md`](CHANGELOG.md).
 
 Qué se lee de una sesión de Pro Tools:
@@ -93,15 +96,23 @@ trarin loop idea1.json -o vuelta.wav --desde 5 --hasta 8 --bpm 90   # repite uno
 trarin sesion bombo.wav pifilka.wav -o tema.ptx --tempo-de bombo.wav --compas 3/4   # a Pro Tools, con su tempo
 trarin tomas bombo_toma1.wav bombo_toma2.wav             # cuál quedó mejor y por qué
 trarin cortar bombo_toma1.wav --escribir                 # un WAV por golpe, por fuerza, para un sampler
-trarin convertir tema.flp tema.ptx                       # de FL Studio a una sesión nueva de Pro Tools
+trarin componer idea.json -o idea.mid                    # MIDI desde una receta en texto (ver docs/componer.md)
+trarin escuchar-midi idea.mid                            # a MP3, con instrumentos genéricos (FluidSynth, ver abajo)
+trarin convertir tema.flp tema.ptx                       # de FL Studio a una sesión nueva de Pro Tools (--audio, ver abajo)
 trarin repartir tema.flp -o tema_separado.flp            # cada canal en su insert, para exportar un audio por canal
 ```
+
+`trarin escuchar-midi` (y `componer --mp3`) usa [FluidSynth](https://www.fluidsynth.org) y un banco
+de sonidos General MIDI (`.sf2`, por ejemplo FluidR3), que se instalan aparte. Los busca en el PATH
+y en `~/.trarin/sonidos`; `TRARIN_FLUIDSYNTH` y `TRARIN_BANCO` indican otros.
 
 `trarin convertir` pasa el tempo, el compás, los marcadores y las notas (cada canal
 con notas queda como pista de instrumento vacía, con un clip MIDI por cada aparición
 del patrón en la playlist). No pasan los plugins, el mezclador ni la automatización, y
 por ahora tampoco los clips de audio de la playlist; la orden avisa de todo lo que dejó
-afuera. La sesión queda a 48 kHz.
+afuera. La sesión queda a 48 kHz. Con `--audio carpeta` recoge además lo que FL Studio
+exportó con «Split mixer tracks» para sumar una pista de audio por canal; necesita una
+plantilla con un archivo de audio (`--plantilla`), que la de trarin para esto aún no tiene.
 
 `trarin --help` lista todas las órdenes (`midi`, `ordenar`, `cruces`, `golpes`,
 `luces`, `onda`, `nivelar`, `editar`, `origen`, `respaldos`, `tempo`, `hoja`,
@@ -154,7 +165,7 @@ Python con que se corrió. A mano, dentro de `mcpServers`:
 
 Cualquier otro cliente MCP sirve igual: el servidor es `trarin mcp`, por stdio.
 
-Herramientas (64), pensadas para que la IA sepa lo necesario sin leer la sesión
+Herramientas (66), pensadas para que la IA sepa lo necesario sin leer la sesión
 entera:
 
 | Grupo | Herramientas |
@@ -167,6 +178,7 @@ entera:
 | Una sola sesión con respaldos | `reemplazar_sesion`, `respaldos_sesion`, `deshacer` |
 | Sonido | `fichas_calcular`, `ficha`, `ficha_midi`, `parecidos`, `buscar_sonidos`, `mapa_cancion`, `que_suena`, `revisar_niveles`, `onda`, `escuchar`, `exportar_pizarrita`, `medir_bpm`, `convertir_audio` |
 | Grabar | `entradas_audio`, `grabar`, `grabar_parar`, `comparar_tomas`, `cortar_golpes`, `mezclar_capas`, `hacer_loop`, `seguir_pulso`, `tomas_a_sesion` |
+| Componer | `componer_midi` (un `.mid` nuevo desde una receta en texto simple), `escuchar_midi` (un `.mid` a MP3) |
 | Trabajos | `trabajo_esperar`, `trabajo_estado`, `trabajo_matar`, `trabajos_recientes` |
 
 - Lo que tarda (armar, consolidar, fichas, escuchar, bpm, convertir audio) corre
@@ -180,6 +192,12 @@ entera:
   mientras se graba, alineado con la toma. En Windows usa ASIO si
   la interfaz que se nombra lo tiene (la partida cae siempre igual) y si no WASAPI, a la
   frecuencia que tenga la interfaz. Lo que falte se corrige con `ajuste_ms`.
+- **De las tomas al DAW**: `comparar_tomas` dice cuál quedó mejor en lo técnico,
+  `cortar_golpes` las parte en samples por fuerza, `mezclar_capas` y `hacer_loop` arman una
+  base para grabar encima, y `tomas_a_sesion` las pasa a una sesión de Pro Tools, si hace
+  falta con la grilla siguiendo lo tocado (`seguir_pulso`).
+- **Componer**: `componer_midi` escribe un `.mid` desde una receta en texto y `escuchar_midi`
+  lo pasa a MP3 con instrumentos genéricos. Ver [`docs/componer.md`](docs/componer.md).
 - **Fichas de sonido**: se calculan una vez por sesión, a pedido, y quedan en
   `trarin/fichas/` junto a ella. Por pista, canción o archivo: dónde suena de
   verdad, silencios, pico, RMS, LUFS (BS.1770), saturación, clics, cortes, mono o
@@ -206,7 +224,8 @@ entera:
 - Las tomas de `grabar` van a `trarin/tomas` junto al proyecto, si se indica uno; si no, a
   `~/.trarin/tomas`. Cada toma es un archivo nuevo.
 - En la carpeta del usuario: `~/.trarin/cache` (modelos ya leídos),
-  `~/.trarin/plantillas` y los trabajos (`%LOCALAPPDATA%\trarin\trabajos` en
+  `~/.trarin/plantillas`, `~/.trarin/sonidos` (FluidSynth y el banco, si se dejan ahí;
+  trarin no la crea ni escribe en ella) y los trabajos (`%LOCALAPPDATA%\trarin\trabajos` en
   Windows, `~/.trarin/trabajos` en los demás).
 - El servidor MCP lee y escribe en cualquier ruta que le indique el cliente, con
   los permisos de quien lo corre. Para acotarlo, `TRARIN_RAICES` lleva una o más
@@ -221,7 +240,9 @@ entera:
   `trabajo_matar`), como destructivas.
 
 Variables de entorno: `TRARIN_TRABAJOS`, `TRARIN_CACHE`, `TRARIN_PLANTILLAS` y `TRARIN_TOMAS`
-cambian esas carpetas; `TRARIN_AJUSTE_MS` corrige la partida de las tomas; `TRARIN_SIN_CACHE=1` apaga la caché. La caché se guarda
+cambian esas carpetas; `TRARIN_RAICES` limita las del servidor; `TRARIN_AJUSTE_MS` corrige la
+partida de las tomas; `TRARIN_FLUIDSYNTH` y `TRARIN_BANCO` indican el sintetizador y su
+banco; `TRARIN_SIN_CACHE=1` apaga la caché. La caché se guarda
 con `pickle`, pero al leerla solo se aceptan datos: un archivo que intente
 cargar código se descarta sin ejecutarlo.
 
@@ -245,7 +266,8 @@ está en [`docs/modelo_comun.md`](docs/modelo_comun.md).
 python -m unittest discover -s pruebas
 ```
 
-Sin dependencias; corren sobre sesiones chicas guardadas por Pro Tools
+Corren sin dependencias (las que necesitan numpy, soxr, mcp o FluidSynth se saltan si
+no están), sobre sesiones chicas guardadas por Pro Tools
 (`pruebas/sesiones/`), varias de ellas «oráculos»: lo que escribe trarin se
 compara con lo que guardó Pro Tools al hacer lo mismo a mano.
 

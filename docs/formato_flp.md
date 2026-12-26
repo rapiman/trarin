@@ -65,5 +65,6 @@ patrón, un item movido y volumen del master cambiados cargó en FL Studio 21.
 ## Pendiente
 
 Automatización (canales de tipo 5 con puntos en el evento 234), cambios de tempo (son automatización),
-crear canales o patrones nuevos, clips de audio de la playlist (canales), estado de plugins (eventos
+crear canales o patrones nuevos, clips de audio de la playlist al escribir (se leen, con su tramo si
+están cortados), audio estirado, estado de plugins (eventos
 212/213, opacos), ruteo entre inserts (235).

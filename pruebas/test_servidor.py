@@ -24,7 +24,7 @@ ESPERADAS = {
     "buscar_sonidos", "mapa_cancion", "que_suena", "revisar_niveles", "onda", "escuchar", "exportar_pizarrita",
     "medir_bpm", "convertir_audio", "convertir_sesion", "repartir_inserts", "trabajo_esperar", "trabajo_estado", "trabajo_matar", "trabajos_recientes",
     "entradas_audio", "grabar", "grabar_parar", "cortar_golpes", "comparar_tomas",
-    "mezclar_capas", "hacer_loop", "seguir_pulso", "tomas_a_sesion",
+    "mezclar_capas", "hacer_loop", "seguir_pulso", "tomas_a_sesion", "componer_midi", "escuchar_midi",
 }
 
 

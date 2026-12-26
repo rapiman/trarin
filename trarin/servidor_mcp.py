@@ -82,6 +82,11 @@ Reglas:
   'capas' y su bpm. «Pásalo a Pro Tools»: `tomas_a_sesion`, con bpm si se grabó con metrónomo,
   o con tempo_de si se tocó libre (primero `seguir_pulso`, y contarle a la persona el pulso y
   el primer tiempo hallados: puede ser el doble, la mitad u otro «uno»).
+- MIDI desde una idea (un ritmo, un bajo, una melodía): `componer_midi` con una receta en
+  texto; no armar los bytes del .mid a mano. Para cambiar algo, editar la receta que queda al
+  lado y componer con otro nombre. Para oírla, mp3=True o `escuchar_midi`, solo cuando la
+  persona lo pide. trarin nombra C4 a la nota 60; Pro Tools la muestra como C3
+  y FL Studio como C5: decirlo si se habla de octavas.
 """
 
 
@@ -1248,6 +1253,63 @@ def crear():
         p = _salida_nueva(salida)
         r = sesion_tomas.escribir(_capas(capas), str(p), bpm, compas, _existe(tempo_de) if tempo_de else "", primer_tiempo_s)
         return {**r, **tras_escribir(None, str(p), "armada desde tomas")}
+
+    # ------------------------------------------------------------ componer
+
+    @herramienta
+    def componer_midi(receta: dict | str, salida: str, mp3: bool = False) -> dict:
+        """Escribe un .mid NUEVO desde una receta en texto simple (o la ruta de un
+        .json con ella) y deja la receta al lado (<salida>.json), para cambiarla y
+        volver a componer. Una pista MIDI por instrumento. Ejemplo:
+        {"bpm": 90, "compas": "3/4", "soltura": {"ms": 6, "fuerza": 8}, "pistas": [
+          {"nombre": "Kultrun", "orden": "A*3 B", "patrones": {
+             "A": {"grilla": "1/8", "golpes": {"36": "X.x.x."}},
+             "B": {"grilla": "1/8", "golpes": {"36": "X.xxxx", "38": "....o."}}}},
+          {"nombre": "Bajo", "veces": 2,
+           "notas": "D2:1/4. A2:1/8 D2:1/4 | [D2 A2]:1/2! -:1/4"}]}
+        bpm: cuenta los tiempos que dice el compás (en 6/8, corcheas).
+        Cada pista: 'notas' o 'golpes', con 'veces'; o 'patrones' y 'orden'. Un
+        patrón es un texto de notas, un objeto, o {"orden": "a*7 b"} para juntar
+        otros. Opcionales: canal (1 a 16), fuerza (la normal, 90), soltura propia.
+        orden: "A*3 B -*2" (- es un compás de silencio); A[1-6] toma esos compases;
+        A@70% baja la fuerza; A*4@50>100% crece a lo largo de las cuatro vueltas.
+        secciones, en la receta: {"Vuelta": "Dm*2 C G", "Forma": "Vuelta@60% Vuelta"},
+        órdenes que comparten las pistas; cada nombre se busca primero en los
+        patrones de la pista, así cada una toca la misma forma a su manera.
+        curvas, en un patrón o en una pista con notas sueltas: {"expresion":
+        "40>110:1/2 110:1/2", "modulacion": "0>90:1", "pitch": "-1>0:1/8 0:1/2+3/8"}
+        (pitch en semitonos; también pedal y cc74…): a>b va de uno a otro, un valor
+        solo lo fija, - no lo toca; llenan compases y se repiten. Expresión para que
+        una nota larga crezca; que el control haga algo depende del instrumento, y
+        rango_pitch (2) tiene que ser el que él tenga.
+        notas: nota:duración separadas por espacios. C4 = 60, F#3, Bb2 o número;
+        [C4 E4] acorde; - silencio. Duración: 1/4, 1/8. (puntillo), 1/8t
+        (tresillo), 1/2+1/8 (ligadura); sin ella, la anterior. Al final: ! acento,
+        ? suave, @90 fuerza exacta.
+        golpes: {nota: pasos} sobre 'grilla' (por omisión 1/16): X fuerte, x normal,
+        o suave, - sigue sonando, . silencio; las líneas cortas se repiten.
+        | comprueba que el compás esté completo; cada patrón llena compases enteros.
+        soltura: variación al azar del momento (ms) y la fuerza, repetible con
+        'semilla'. mp3=True, solo si la persona pide oírla: deja además
+        <salida>.mp3 con instrumentos genéricos, según 'instrumento' ("flauta",
+        "cuerdas"… o el número General MIDI), 'db' y 'paneo' de cada pista, que no
+        van en el .mid."""
+        from . import componer
+        if isinstance(receta, str):
+            receta = _existe(receta)
+        return componer.escribir(receta, str(_salida_nueva(salida)), mp3)
+
+    @herramienta
+    def escuchar_midi(midi: str, salida: str = "", pistas: dict | None = None) -> dict:
+        """Pasa un .mid a un MP3 (o WAV) NUEVO con instrumentos genéricos, para oírlo
+        sin abrir un DAW. salida: por omisión, <midi>.mp3 al lado. Cada pista suena
+        con lo que diga la receta que está junto al .mid; 'pistas' lo cambia sin
+        tocarla: {"Melodia": {"instrumento": "clarinete", "db": -3, "paneo": 20}}.
+        Sin instrumento, piano; el canal 10 es percusión. Hasta 10 minutos. Necesita
+        FluidSynth y un banco .sf2 (si faltan, el error dice dónde ponerlos)."""
+        from . import sonidos
+        midi = _existe(midi)
+        return sonidos.sonar(midi, str(_salida_nueva(salida or str(Path(midi).with_suffix(".mp3")))), pistas)
 
     # ------------------------------------------------------------ trabajos
 
